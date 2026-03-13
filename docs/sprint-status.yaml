@@ -1,0 +1,72 @@
+# generated: 2026-03-12
+# project: AITeam
+# project_key: AITeam
+# tracking_system: file-system
+# story_location: "{project-root}/docs/stories"
+
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic exists in epic file but not contexted
+#   - contexted: Epic tech context created (required before drafting stories)
+#
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - drafted: Story file created in stories folder
+#   - ready-for-dev: Draft approved and story context created
+#   - in-progress: Developer actively working on implementation
+#   - review: Under SM review (via code-review workflow)
+#   - done: Story completed
+#
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - completed: Retrospective has been done
+#
+# WORKFLOW NOTES:
+# ===============
+# - Epics should be 'contexted' before stories can be 'drafted'
+# - Stories can be worked in parallel if team capacity allows
+# - SM typically drafts next story after previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', SM reviews, then Dev moves to 'done'
+
+generated: "2026-03-12"
+project: AITeam
+project_key: AITeam
+tracking_system: file-system
+story_location: "{project-root}/docs/stories"
+
+development_status:
+  epic-1: contexted
+  1-1-project-setup-e-infraestrutura-base: done
+  epic-1-retrospective: optional
+
+  epic-2: contexted
+  2-1-modelo-de-dados-e-tipos: done
+  2-2-dados-mock-e-fonte-de-dados: done
+  epic-2-retrospective: optional
+
+  epic-3: contexted
+  3-1-barra-superior-e-barra-inferior: done
+  3-2-shell-do-layout-sidebar-area-principal: done
+  3-3-sistema-de-design-pixel-art: done
+  epic-3-retrospective: optional
+
+  epic-4: contexted
+  4-1-lista-de-agentes-na-sidebar: done
+  4-2-filtros-all-e-working: done
+  4-3-indicadores-de-status-e-progresso: done
+  epic-4-retrospective: optional
+
+  epic-5: contexted
+  5-1-componentes-de-sala-conference-room-jarvis-office-kitchen: done
+  5-2-personagens-nas-salas: done
+  epic-5-retrospective: optional
+
+  epic-6: contexted
+  6-1-celula-de-workspace-por-agente: done
+  6-2-indicadores-de-status-nos-workspaces: done
+  epic-6-retrospective: optional
+
+  epic-7: contexted
+  7-1-polling-para-atualizacao-de-dados: done
+  epic-7-retrospective: optional
