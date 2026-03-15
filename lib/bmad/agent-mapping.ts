@@ -18,9 +18,9 @@ const AGENT_WORKFLOW_MAP: Record<string, string[]> = {
 };
 
 const AGENT_DEFAULT_LOCATIONS: Record<string, Location> = {
-  "bmad-master": "conference",
+  "bmad-master": "workspace",
   analyst: "workspace",
-  pm: "office",
+  pm: "workspace",
   architect: "workspace",
   "ux-designer": "workspace",
   sm: "workspace",
@@ -31,7 +31,7 @@ const AGENT_DEFAULT_LOCATIONS: Record<string, Location> = {
   "game-architect": "workspace",
   "game-designer": "workspace",
   "game-dev": "workspace",
-  "game-scrum-master": "office",
+  "game-scrum-master": "workspace",
 };
 
 export function mapAgentsToStatus(

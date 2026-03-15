@@ -16,6 +16,7 @@ interface CommandPopupProps {
   containerRect: DOMRect;
   onSend: (command: string, agents: Agent[]) => void;
   onClose: () => void;
+  zIndex?: number;
 }
 
 export function CommandPopup({
@@ -24,6 +25,7 @@ export function CommandPopup({
   containerRect,
   onSend,
   onClose,
+  zIndex = 200,
 }: CommandPopupProps) {
   const [command, setCommand] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -64,7 +66,7 @@ export function CommandPopup({
   const style: React.CSSProperties = {
     position: "fixed",
     left: pos.left,
-    zIndex: 200,
+    zIndex,
     ...(pos.direction === "above"
       ? { bottom: window.innerHeight - (pos.top ?? 0) }
       : { top: pos.top }),

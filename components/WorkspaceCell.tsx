@@ -2,7 +2,7 @@
 
 import type { Agent } from "@/lib/types";
 import { PixelAvatar } from "./PixelAvatar";
-import { WorkspaceProps } from "./WorkspaceProps";
+import { ThinkingBubble } from "./ThinkingBubble";
 
 const MODULE_COLORS: Record<string, string> = {
   core: "#9b59b6",
@@ -14,10 +14,16 @@ const MODULE_COLORS: Record<string, string> = {
 interface WorkspaceCellProps {
   agent: Agent;
   selected?: boolean;
+  thinking?: boolean;
   onClick?: (e: React.MouseEvent<HTMLDivElement>) => void;
 }
 
-export function WorkspaceCell({ agent, selected, onClick }: WorkspaceCellProps) {
+export function WorkspaceCell({
+  agent,
+  selected,
+  thinking,
+  onClick,
+}: WorkspaceCellProps) {
   const hasProblem = agent.status === "offline";
   const borderColor = selected
     ? "var(--color-border)"
@@ -25,7 +31,8 @@ export function WorkspaceCell({ agent, selected, onClick }: WorkspaceCellProps) 
 
   return (
     <div
-      className={`workspace-cell ${selected ? "workspace-cell--selected" : ""}`}
+      data-agent-id={agent.id}
+      className={`workspace-cell ${selected ? "workspace-cell--selected" : ""} ${thinking ? "workspace-cell--thinking" : ""}`}
       style={{ borderColor }}
       onClick={onClick}
     >
@@ -33,14 +40,12 @@ export function WorkspaceCell({ agent, selected, onClick }: WorkspaceCellProps) 
       {agent.status === "working" && (
         <span className="workspace-cell__indicator workspace-cell__indicator--active" />
       )}
-      <span className="workspace-cell__avatar">
+      <span className={`workspace-cell__avatar ${thinking ? "workspace-cell__avatar--thinking" : ""}`}>
+        {thinking && <ThinkingBubble />}
         <PixelAvatar agentId={agent.id} size={40} />
       </span>
       <span className="workspace-cell__name">{agent.displayName}</span>
       <span className="workspace-cell__role">{agent.module.toUpperCase()}</span>
-      <div className="workspace-cell__desk">
-        <WorkspaceProps agentId={agent.id} />
-      </div>
     </div>
   );
 }
