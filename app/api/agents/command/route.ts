@@ -13,6 +13,7 @@ import {
   setChatId,
   clearChatId,
 } from "@/lib/bmad/chat-sessions";
+import { loadMemoryBank } from "@/lib/bmad/memory-bank";
 
 const WORKSPACE = process.cwd();
 
@@ -164,9 +165,14 @@ export async function POST(req: NextRequest) {
         setChatId(agentId, chatId);
 
         const mdcContent = getAgentMdcContent(agentId);
-        messageToSend = mdcContent
-          ? `${mdcContent}\n\n---\nUser message:\n${command}`
-          : command;
+        const memory = loadMemoryBank(agentId);
+
+        const parts: string[] = [];
+        if (mdcContent) parts.push(mdcContent);
+        if (memory) parts.push(`---\nMemory Bank (persistent knowledge):\n${memory}`);
+        parts.push(`---\nUser message:\n${command}`);
+
+        messageToSend = parts.join("\n\n");
       } else {
         messageToSend = command;
       }
@@ -193,11 +199,15 @@ export async function POST(req: NextRequest) {
     ];
 
     const encoder = new TextEncoder();
+    let cliProc: ChildProcess | null = null;
     const stream = new ReadableStream({
       start(controller) {
         const proc = spawnAgentProcess(cliArgs);
+        cliProc = proc;
         let fullText = "";
         let lineBuffer = "";
+        let totalTokensIn = 0;
+        let totalTokensOut = 0;
 
         function processLine(line: string) {
           if (!line.trim()) return;
@@ -212,17 +222,27 @@ export async function POST(req: NextRequest) {
             } else if (event.type === "assistant" && event.message?.content?.[0]?.text) {
               const text = event.message.content[0].text;
               fullText += text;
+              if (event.message?.usage) {
+                totalTokensIn += event.message.usage.input_tokens ?? 0;
+                totalTokensOut += event.message.usage.output_tokens ?? 0;
+              }
               controller.enqueue(encoder.encode(sseEvent({
                 type: "chunk",
                 text,
               })));
             } else if (event.type === "result") {
               const resultText = event.result ?? fullText;
+              if (event.usage) {
+                totalTokensIn += event.usage.input_tokens ?? 0;
+                totalTokensOut += event.usage.output_tokens ?? 0;
+              }
               controller.enqueue(encoder.encode(sseEvent({
                 type: "done",
                 agentName: persona.name,
                 fullText: resultText,
                 timestamp: new Date().toISOString(),
+                tokensIn: totalTokensIn,
+                tokensOut: totalTokensOut,
                 ...(sideEffect && { sideEffect }),
               })));
             } else if (event.type === "system" && event.subtype === "init") {
@@ -272,6 +292,11 @@ export async function POST(req: NextRequest) {
           }
           controller.close();
         });
+      },
+      cancel() {
+        if (cliProc && !cliProc.killed) {
+          cliProc.kill("SIGTERM");
+        }
       },
     });
 

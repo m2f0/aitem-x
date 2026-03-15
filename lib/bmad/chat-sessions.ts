@@ -1,17 +1,39 @@
-const chatSessions = new Map<string, string>();
+import fs from "fs";
+import path from "path";
+
+const SESSIONS_PATH = path.resolve(process.cwd(), "docs/chat-sessions.json");
+
+function load(): Record<string, string> {
+  try {
+    if (!fs.existsSync(SESSIONS_PATH)) return {};
+    return JSON.parse(fs.readFileSync(SESSIONS_PATH, "utf-8"));
+  } catch {
+    return {};
+  }
+}
+
+function save(sessions: Record<string, string>): void {
+  const dir = path.dirname(SESSIONS_PATH);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(SESSIONS_PATH, JSON.stringify(sessions, null, 2), "utf-8");
+}
 
 export function getChatId(agentId: string): string | null {
-  return chatSessions.get(agentId) ?? null;
+  return load()[agentId] ?? null;
 }
 
 export function setChatId(agentId: string, chatId: string): void {
-  chatSessions.set(agentId, chatId);
+  const sessions = load();
+  sessions[agentId] = chatId;
+  save(sessions);
 }
 
 export function clearChatId(agentId: string): void {
-  chatSessions.delete(agentId);
+  const sessions = load();
+  delete sessions[agentId];
+  save(sessions);
 }
 
 export function clearAllChats(): void {
-  chatSessions.clear();
+  save({});
 }

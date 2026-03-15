@@ -33,6 +33,10 @@ Thumbs.db
 
 # Session state (runtime generated)
 docs/session-state.json
+docs/chat-sessions.json
+
+# Memory bank conversations (auto-saved, can be large)
+.memory/conversations/
 
 # Cursor
 .cursor/

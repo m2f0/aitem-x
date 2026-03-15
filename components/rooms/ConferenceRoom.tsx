@@ -1,14 +1,22 @@
 "use client";
 
 import type { Agent } from "@/lib/types";
+import type { AgentStats } from "../MainContent";
 import { PixelAvatar } from "../PixelAvatar";
 import { ThinkingBubble } from "../ThinkingBubble";
 import { useDashboardContext } from "../AgentsProvider";
+
+function formatTokens(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+  return String(n);
+}
 
 interface ConferenceRoomProps {
   agents: Agent[];
   selectedIds: Set<string>;
   thinkingIds: Set<string>;
+  agentStats: Map<string, AgentStats>;
   onAgentClick: (agent: Agent, element: HTMLElement, e: React.MouseEvent) => void;
 }
 
@@ -16,6 +24,7 @@ export function ConferenceRoom({
   agents,
   selectedIds,
   thinkingIds,
+  agentStats,
   onAgentClick,
 }: ConferenceRoomProps) {
   const { session, clearWorkflow } = useDashboardContext();
@@ -53,6 +62,8 @@ export function ConferenceRoom({
         <div className="conference-grid" data-count={count}>
           {inRoom.map((a) => {
             const isThinking = thinkingIds.has(a.id);
+            const stats = agentStats.get(a.id);
+            const hasStats = stats && stats.messages > 0;
             return (
               <div
                 key={a.id}
@@ -61,6 +72,16 @@ export function ConferenceRoom({
                 title={a.displayName}
                 onClick={(e) => onAgentClick(a, e.currentTarget, e)}
               >
+                {hasStats && (
+                  <>
+                    <span className="conference-grid__stat conference-grid__stat--msgs" title="Mensagens">
+                      {stats.messages}
+                    </span>
+                    <span className="conference-grid__stat conference-grid__stat--tokens" title={`In: ${stats.tokensIn} / Out: ${stats.tokensOut}`}>
+                      {formatTokens(stats.tokensIn)}/{formatTokens(stats.tokensOut)}
+                    </span>
+                  </>
+                )}
                 {isThinking && <ThinkingBubble size={bubbleSize} />}
                 <PixelAvatar agentId={a.id} size={avatarSize} />
                 <span className="conference-grid__name">{a.displayName}</span>

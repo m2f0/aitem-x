@@ -18,19 +18,19 @@ const AGENT_WORKFLOW_MAP: Record<string, string[]> = {
 };
 
 const AGENT_DEFAULT_LOCATIONS: Record<string, Location> = {
-  "bmad-master": "workspace",
-  analyst: "workspace",
+  "bmad-master": "office",
+  analyst: "kitchen",
   pm: "workspace",
-  architect: "workspace",
-  "ux-designer": "workspace",
+  architect: "office",
+  "ux-designer": "kitchen",
   sm: "workspace",
-  dev: "workspace",
-  tea: "workspace",
+  dev: "office",
+  tea: "office",
   "tech-writer": "workspace",
-  "bmad-builder": "workspace",
+  "bmad-builder": "office",
   "game-architect": "workspace",
   "game-designer": "workspace",
-  "game-dev": "workspace",
+  "game-dev": "office",
   "game-scrum-master": "workspace",
 };
 
