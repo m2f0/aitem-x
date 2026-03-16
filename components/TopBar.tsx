@@ -9,9 +9,10 @@ import {
 
 interface TopBarProps {
   onEgg?: (eggId: string) => void;
+  onOpenVault?: () => void;
 }
 
-export function TopBar({ onEgg }: TopBarProps) {
+export function TopBar({ onEgg, onOpenVault }: TopBarProps) {
   const { config } = useDashboardContext();
   const [time, setTime] = useState("");
   const [muted, setMutedState] = useState(true);
@@ -91,6 +92,16 @@ export function TopBar({ onEgg }: TopBarProps) {
         >
           {muted ? "♪✕" : "♪"}
         </button>
+        {onOpenVault && (
+          <button
+            className="topbar-btn"
+            onClick={onOpenVault}
+            title="Memory Vault"
+            aria-label="Abrir Memory Vault"
+          >
+            🧠
+          </button>
+        )}
         <span className="top-bar__clock" onClick={() => onEgg?.("clock")} style={{ cursor: "pointer" }}>TIME {time}</span>
       </div>
     </header>
