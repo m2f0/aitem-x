@@ -14,10 +14,12 @@ import { QuestLog } from "./QuestLog";
 import { useEggTrigger } from "./Layout";
 import { useModelSelection } from "./ModelBar";
 import { useDashboardContext } from "./AgentsProvider";
+import { useFilterContext } from "./FilterContext";
 import { playSound } from "@/lib/sound";
 import { recordInteraction, recordCoLocation } from "@/lib/synergy";
 import { parseMultiAgentResponse } from "@/lib/parseMultiAgentResponse";
 import type { Location } from "@/lib/types";
+import type { ConversationMessage } from "@/lib/memory/types";
 
 const ROOM_LABELS: Record<Location, string> = {
   conference: "Conference",
@@ -34,10 +36,7 @@ export interface AgentResponse {
   sideEffect?: string;
 }
 
-export interface ConversationMessage {
-  role: "user" | "agent";
-  text: string;
-}
+export type { ConversationMessage } from "@/lib/memory/types";
 
 export interface AgentStats {
   messages: number;
@@ -119,7 +118,8 @@ async function streamCommandToAgent(
 
 export function MainContent() {
   const { agents, loading } = useDashboardContext();
-  const workspaceAgents = agents.filter((a) => a.location === "workspace");
+  const { filteredAgents } = useFilterContext();
+  const workspaceAgents = filteredAgents.filter((a) => a.location === "workspace");
   const triggerEgg = useEggTrigger();
   const { modelId } = useModelSelection();
 
@@ -226,11 +226,11 @@ export function MainContent() {
   }, []);
 
   useEffect(() => {
-    if (agents.length === 0) return;
+    if (filteredAgents.length === 0) return;
     const prev = prevLocationsRef.current;
     const newTransitions: TransitionEvent[] = [];
 
-    for (const agent of agents) {
+    for (const agent of filteredAgents) {
       const prevLoc = prev.get(agent.id);
       if (prevLoc && prevLoc !== agent.location) {
         newTransitions.push({
@@ -261,7 +261,7 @@ export function MainContent() {
     }
 
     const rooms = new Map<Location, string[]>();
-    for (const a of agents) {
+    for (const a of filteredAgents) {
       const list = rooms.get(a.location) ?? [];
       list.push(a.id);
       rooms.set(a.location, list);
@@ -269,7 +269,7 @@ export function MainContent() {
     for (const ids of rooms.values()) {
       if (ids.length > 1) recordCoLocation(ids);
     }
-  }, [agents, addToast]);
+  }, [filteredAgents, addToast]);
 
   const dismissResponse = useCallback((agentId: string) => {
     setAgentResponses((prev) => {
@@ -580,7 +580,7 @@ export function MainContent() {
     [sendToAgent]
   );
 
-  const selectedAgents = agents.filter((a) => selectedIds.has(a.id));
+  const selectedAgents = filteredAgents.filter((a) => selectedIds.has(a.id));
   const containerRect = containerRef.current?.getBoundingClientRect();
 
   if (loading && agents.length === 0) {
@@ -594,7 +594,7 @@ export function MainContent() {
   return (
     <div className="main-content" ref={containerRef}>
       <ConferenceRoom
-        agents={agents}
+        agents={filteredAgents}
         selectedIds={selectedIds}
         thinkingIds={thinkingIds}
         arrivingIds={arrivingIds}
@@ -603,7 +603,7 @@ export function MainContent() {
       />
       <div className="rooms-row">
         <JarvisOffice
-          agents={agents}
+          agents={filteredAgents}
           selectedIds={selectedIds}
           thinkingIds={thinkingIds}
           arrivingIds={arrivingIds}
@@ -612,7 +612,7 @@ export function MainContent() {
           onEgg={triggerEgg}
         />
         <Kitchen
-          agents={agents}
+          agents={filteredAgents}
           selectedIds={selectedIds}
           thinkingIds={thinkingIds}
           arrivingIds={arrivingIds}
@@ -661,7 +661,7 @@ export function MainContent() {
       </button>
       {questLogOpen && (
         <QuestLog
-          agents={agents}
+          agents={filteredAgents}
           conversations={conversations}
           thinkingIds={thinkingIds}
           streamingIds={streamingIds}

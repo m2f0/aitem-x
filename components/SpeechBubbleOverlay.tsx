@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { MarkdownRenderer } from "./MarkdownRenderer";
-import type { AgentResponse, ConversationMessage } from "./MainContent";
+import type { AgentResponse } from "./MainContent";
+import type { ConversationMessage } from "@/lib/memory/types";
 
 interface SpeechBubbleOverlayProps {
   responses: Map<string, AgentResponse>;

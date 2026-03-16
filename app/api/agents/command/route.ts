@@ -300,7 +300,7 @@ export async function POST(req: NextRequest) {
               }
               safeEnqueue(encoder.encode(sseEvent({
                 type: "done",
-                agentName: persona.name,
+                agentName: persona!.name,
                 fullText: resultText,
                 timestamp: new Date().toISOString(),
                 tokensIn: totalTokensIn,
