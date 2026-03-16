@@ -2,7 +2,8 @@
 
 import { useMemo } from "react";
 import type { Agent } from "@/lib/types";
-import type { ConversationMessage, AgentStats } from "./MainContent";
+import type { AgentStats } from "./MainContent";
+import type { ConversationMessage } from "@/lib/memory/types";
 import { PixelAvatar } from "./PixelAvatar";
 
 type QuestStatus = "active" | "complete" | "idle";
