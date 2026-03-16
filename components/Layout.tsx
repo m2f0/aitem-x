@@ -6,6 +6,7 @@ import { TopBar } from "./TopBar";
 import { BottomBar } from "./BottomBar";
 import { Sidebar } from "./Sidebar";
 import { AgentDetail } from "./AgentDetail";
+import { DayNightCycle } from "./DayNightCycle";
 import { useDashboardContext } from "./AgentsProvider";
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -14,6 +15,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="layout">
+      <DayNightCycle />
       <TopBar />
       <div className="layout__body">
         <Sidebar

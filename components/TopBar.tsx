@@ -2,10 +2,25 @@
 
 import { useEffect, useState } from "react";
 import { useDashboardContext } from "./AgentsProvider";
+import {
+  getMuted, setMuted, playSound,
+  startBgm, stopBgm, isBgmPlaying, getBgmPreference,
+} from "@/lib/sound";
 
 export function TopBar() {
   const { config } = useDashboardContext();
   const [time, setTime] = useState("");
+  const [muted, setMutedState] = useState(true);
+  const [bgmOn, setBgmOn] = useState(false);
+
+  useEffect(() => {
+    setMutedState(getMuted());
+    setBgmOn(isBgmPlaying());
+    if (getBgmPreference() && !getMuted()) {
+      startBgm();
+      setBgmOn(true);
+    }
+  }, []);
 
   useEffect(() => {
     const updateTime = () => {
@@ -23,6 +38,32 @@ export function TopBar() {
     return () => clearInterval(id);
   }, []);
 
+  const toggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    setMutedState(next);
+    if (next) {
+      stopBgm();
+      setBgmOn(false);
+    } else {
+      playSound("click");
+    }
+  };
+
+  const toggleBgm = () => {
+    if (isBgmPlaying()) {
+      stopBgm();
+      setBgmOn(false);
+    } else {
+      if (getMuted()) {
+        setMuted(false);
+        setMutedState(false);
+      }
+      startBgm();
+      setBgmOn(true);
+    }
+  };
+
   const projectName = config?.projectName ?? "TEAM OVERVIEW";
   const version = config?.version ?? "1.0";
 
@@ -31,7 +72,23 @@ export function TopBar() {
       <span className="top-bar__title">
         {projectName.toUpperCase()} — BMAD v{version}
       </span>
-      <span className="top-bar__clock">TIME {time}</span>
+      <div className="top-bar__actions">
+        <button
+          className={`top-bar__bgm ${bgmOn ? "top-bar__bgm--on" : ""}`}
+          onClick={toggleBgm}
+          title={bgmOn ? "Parar música" : "Tocar música"}
+        >
+          {bgmOn ? "♫ BGM" : "♫"}
+        </button>
+        <button
+          className={`top-bar__mute ${muted ? "top-bar__mute--off" : ""}`}
+          onClick={toggleMute}
+          title={muted ? "Ativar sons" : "Silenciar"}
+        >
+          {muted ? "♪✕" : "♪"}
+        </button>
+        <span className="top-bar__clock">TIME {time}</span>
+      </div>
     </header>
   );
 }

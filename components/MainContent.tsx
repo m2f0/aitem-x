@@ -8,7 +8,21 @@ import { JarvisOffice } from "./rooms/JarvisOffice";
 import { WorkspaceGrid } from "./WorkspaceGrid";
 import { CommandPopup } from "./CommandPopup";
 import { SpeechBubbleOverlay } from "./SpeechBubbleOverlay";
+import { EventToast, type ToastEvent } from "./EventToast";
+import { RoomTransition, type TransitionEvent } from "./RoomTransition";
+import { QuestLog } from "./QuestLog";
+import { useEasterEggs } from "./EasterEggs";
 import { useDashboardContext } from "./AgentsProvider";
+import { playSound } from "@/lib/sound";
+import { recordInteraction, recordCoLocation } from "@/lib/synergy";
+import type { Location } from "@/lib/types";
+
+const ROOM_LABELS: Record<Location, string> = {
+  conference: "Conference",
+  office: "Jarvis Office",
+  kitchen: "Kitchen",
+  workspace: "Workspace",
+};
 
 export interface AgentResponse {
   text: string;
@@ -103,6 +117,7 @@ async function streamCommandToAgent(
 export function MainContent() {
   const { agents, loading } = useDashboardContext();
   const workspaceAgents = agents.filter((a) => a.location === "workspace");
+  const { triggerEgg, EggPopup } = useEasterEggs();
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [popupAnchor, setPopupAnchor] = useState<DOMRect | null>(null);
@@ -118,6 +133,27 @@ export function MainContent() {
   const abortControllers = useRef<Map<string, AbortController>>(new Map());
   const containerRef = useRef<HTMLDivElement>(null);
   const loadedRef = useRef(false);
+  const [toasts, setToasts] = useState<ToastEvent[]>([]);
+  const toastIdRef = useRef(0);
+
+  const [transitions, setTransitions] = useState<TransitionEvent[]>([]);
+  const [arrivingIds, setArrivingIds] = useState<Set<string>>(new Set());
+  const [questLogOpen, setQuestLogOpen] = useState(false);
+  const prevLocationsRef = useRef<Map<string, Location>>(new Map());
+  const transitionIdRef = useRef(0);
+
+  const addToast = useCallback((text: string, type: ToastEvent["type"] = "info", agentId?: string) => {
+    const id = `toast-${++toastIdRef.current}`;
+    setToasts((prev) => [...prev.slice(-4), { id, text, type, agentId }]);
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const dismissTransition = useCallback((id: string) => {
+    setTransitions((prev) => prev.filter((t) => t.id !== id));
+  }, []);
 
   useEffect(() => {
     if (loadedRef.current) return;
@@ -185,6 +221,52 @@ export function MainContent() {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
 
+  useEffect(() => {
+    if (agents.length === 0) return;
+    const prev = prevLocationsRef.current;
+    const newTransitions: TransitionEvent[] = [];
+
+    for (const agent of agents) {
+      const prevLoc = prev.get(agent.id);
+      if (prevLoc && prevLoc !== agent.location) {
+        newTransitions.push({
+          id: `trans-${++transitionIdRef.current}`,
+          agentId: agent.id,
+          agentName: agent.displayName,
+          from: prevLoc,
+          to: agent.location,
+          timestamp: Date.now(),
+        });
+      }
+      prev.set(agent.id, agent.location);
+    }
+
+    if (newTransitions.length > 0) {
+      playSound("notification");
+      setTransitions((p) => [...p.slice(-3), ...newTransitions]);
+      for (const t of newTransitions) {
+        addToast(
+          `${t.agentName}: ${ROOM_LABELS[t.from]} → ${ROOM_LABELS[t.to]}`,
+          "info",
+          t.agentId
+        );
+      }
+      const arrivedIds = new Set(newTransitions.map((t) => t.agentId));
+      setArrivingIds(arrivedIds);
+      setTimeout(() => setArrivingIds(new Set()), 2000);
+    }
+
+    const rooms = new Map<Location, string[]>();
+    for (const a of agents) {
+      const list = rooms.get(a.location) ?? [];
+      list.push(a.id);
+      rooms.set(a.location, list);
+    }
+    for (const ids of rooms.values()) {
+      if (ids.length > 1) recordCoLocation(ids);
+    }
+  }, [agents, addToast]);
+
   const dismissResponse = useCallback((agentId: string) => {
     setAgentResponses((prev) => {
       const next = new Map(prev);
@@ -230,6 +312,7 @@ export function MainContent() {
 
   const handleAgentClick = useCallback(
     (agent: Agent, element: HTMLElement, e: React.MouseEvent) => {
+      playSound("click");
       const rect = element.getBoundingClientRect();
 
       const openPopup = (rect: DOMRect) => {
@@ -316,6 +399,7 @@ export function MainContent() {
       setStats(agentId, { messages: baseMessages, tokensIn: baseTokensIn, tokensOut: baseTokensOut });
 
       setThinkingIds((prev) => new Set(prev).add(agentId));
+      playSound("send");
 
       const order = ++responseCounter;
       let streamedText = "";
@@ -383,6 +467,8 @@ export function MainContent() {
           const finalTokensOut = (data.tokensOut && data.tokensOut > 0) ? data.tokensOut : estimateTokens(finalText);
           const finalTokensIn = (data.tokensIn && data.tokensIn > 0) ? data.tokensIn : baseTokensIn;
           setStats(agentId, { messages: baseMessages + 1, tokensIn: finalTokensIn, tokensOut: baseTokensOut + finalTokensOut });
+          playSound("receive");
+          addToast(`${data.agentName || agentId} respondeu`, "success", agentId);
           setAgentResponses((prev) => new Map(prev).set(agentId, {
             text: finalText,
             agentName: data.agentName || agentId,
@@ -415,6 +501,8 @@ export function MainContent() {
             next.delete(agentId);
             return next;
           });
+          playSound("error");
+          addToast(`Erro com ${agentId}`, "error", agentId);
           setAgentResponses((prev) => new Map(prev).set(agentId, {
             text: `Erro: ${text}`,
             agentName: agentId,
@@ -450,6 +538,9 @@ export function MainContent() {
   const handleSendCommand = useCallback(
     (command: string, targetAgents: Agent[]) => {
       handleClosePopup();
+      if (targetAgents.length > 1) {
+        recordInteraction(targetAgents.map((a) => a.id), 2);
+      }
       for (const agent of targetAgents) {
         sendToAgent(agent.id, command);
       }
@@ -481,6 +572,7 @@ export function MainContent() {
         agents={agents}
         selectedIds={selectedIds}
         thinkingIds={thinkingIds}
+        arrivingIds={arrivingIds}
         agentStats={agentStats}
         onAgentClick={handleAgentClick}
       />
@@ -489,21 +581,26 @@ export function MainContent() {
           agents={agents}
           selectedIds={selectedIds}
           thinkingIds={thinkingIds}
+          arrivingIds={arrivingIds}
           agentStats={agentStats}
           onAgentClick={handleAgentClick}
+          onEgg={triggerEgg}
         />
         <Kitchen
           agents={agents}
           selectedIds={selectedIds}
           thinkingIds={thinkingIds}
+          arrivingIds={arrivingIds}
           agentStats={agentStats}
           onAgentClick={handleAgentClick}
+          onEgg={triggerEgg}
         />
       </div>
       <WorkspaceGrid
         agents={workspaceAgents}
         selectedIds={selectedIds}
         thinkingIds={thinkingIds}
+        arrivingIds={arrivingIds}
         agentStats={agentStats}
         onAgentClick={handleAgentClick}
       />
@@ -528,6 +625,26 @@ export function MainContent() {
         onFocus={bringToFront}
         onStop={stopAgent}
       />
+      <EventToast toasts={toasts} onDismiss={dismissToast} />
+      <RoomTransition transitions={transitions} onDone={dismissTransition} />
+      <button
+        className={`quest-log-toggle ${questLogOpen ? "quest-log-toggle--active" : ""}`}
+        onClick={() => { setQuestLogOpen((v) => !v); playSound("click"); }}
+        title="Quest Log"
+      >
+        📜 QUESTS
+      </button>
+      {questLogOpen && (
+        <QuestLog
+          agents={agents}
+          conversations={conversations}
+          thinkingIds={thinkingIds}
+          streamingIds={streamingIds}
+          agentStats={agentStats}
+          onClose={() => setQuestLogOpen(false)}
+        />
+      )}
+      <EggPopup />
     </div>
   );
 }

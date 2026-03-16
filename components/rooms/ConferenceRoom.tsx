@@ -16,6 +16,7 @@ interface ConferenceRoomProps {
   agents: Agent[];
   selectedIds: Set<string>;
   thinkingIds: Set<string>;
+  arrivingIds: Set<string>;
   agentStats: Map<string, AgentStats>;
   onAgentClick: (agent: Agent, element: HTMLElement, e: React.MouseEvent) => void;
 }
@@ -24,6 +25,7 @@ export function ConferenceRoom({
   agents,
   selectedIds,
   thinkingIds,
+  arrivingIds,
   agentStats,
   onAgentClick,
 }: ConferenceRoomProps) {
@@ -62,13 +64,14 @@ export function ConferenceRoom({
         <div className="conference-grid" data-count={count}>
           {inRoom.map((a) => {
             const isThinking = thinkingIds.has(a.id);
+            const isArriving = arrivingIds.has(a.id);
             const stats = agentStats.get(a.id);
             const hasStats = stats && stats.messages > 0;
             return (
               <div
                 key={a.id}
                 data-agent-id={a.id}
-                className={`conference-grid__seat ${selectedIds.has(a.id) ? "conference-grid__seat--selected" : ""} ${isThinking ? "conference-grid__seat--thinking" : ""}`}
+                className={`conference-grid__seat ${selectedIds.has(a.id) ? "conference-grid__seat--selected" : ""} ${isThinking ? "conference-grid__seat--thinking" : ""} ${isArriving ? "agent-arriving" : ""}`}
                 title={a.displayName}
                 onClick={(e) => onAgentClick(a, e.currentTarget, e)}
               >
@@ -83,7 +86,7 @@ export function ConferenceRoom({
                   </>
                 )}
                 {isThinking && <ThinkingBubble size={bubbleSize} />}
-                <PixelAvatar agentId={a.id} size={avatarSize} />
+                <PixelAvatar agentId={a.id} size={avatarSize} animation={isThinking ? "thinking" : "idle"} />
                 <span className="conference-grid__name">{a.displayName}</span>
               </div>
             );

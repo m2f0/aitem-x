@@ -1,9 +1,12 @@
 "use client";
 
+export type AvatarAnimation = "idle" | "typing" | "sipping" | "thinking" | "none";
+
 interface PixelAvatarProps {
   agentId: string;
   size?: number;
   className?: string;
+  animation?: AvatarAnimation;
 }
 
 const COLORS: Record<string, string> = {
@@ -36,7 +39,7 @@ const COLORS: Record<string, string> = {
   jarvis: "#607d8b",
 };
 
-export function PixelAvatar({ agentId, size = 32, className = "" }: PixelAvatarProps) {
+export function PixelAvatar({ agentId, size = 32, className = "", animation = "idle" }: PixelAvatarProps) {
   const color = COLORS[agentId] ?? "#00ff88";
   const dark = adjustColor(color, -30);
 
@@ -57,12 +60,14 @@ export function PixelAvatar({ agentId, size = 32, className = "" }: PixelAvatarP
     return color;
   };
 
+  const animClass = animation !== "none" ? `pixel-avatar--${animation}` : "";
+
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 8 8"
-      className={className}
+      className={`pixel-avatar ${animClass} ${className}`.trim()}
       style={{ imageRendering: "pixelated" }}
     >
       {pattern.map((row, y) =>

@@ -36,16 +36,20 @@ interface JarvisOfficeProps {
   agents: Agent[];
   selectedIds: Set<string>;
   thinkingIds: Set<string>;
+  arrivingIds: Set<string>;
   agentStats: Map<string, AgentStats>;
   onAgentClick: (agent: Agent, element: HTMLElement, e: React.MouseEvent) => void;
+  onEgg?: (eggId: string) => void;
 }
 
 export function JarvisOffice({
   agents,
   selectedIds,
   thinkingIds,
+  arrivingIds,
   agentStats,
   onAgentClick,
+  onEgg,
 }: JarvisOfficeProps) {
   const inRoom = agents.filter((a) => a.location === "office");
   const count = inRoom.length;
@@ -69,23 +73,24 @@ export function JarvisOffice({
       <div className="room__content">
         <div className="room__scene room__scene--office">
           <div className="room__furniture room__furniture--office">
-            <div className="room__desk room__desk--triple">
-              <div className="room__monitor" />
-              <div className="room__monitor" />
-              <div className="room__monitor" />
+            <div className="room__desk room__desk--triple" onClick={() => onEgg?.("desk")}>
+              <div className="room__monitor" onClick={(e) => { e.stopPropagation(); onEgg?.("monitor"); }} />
+              <div className="room__monitor" onClick={(e) => { e.stopPropagation(); onEgg?.("monitor"); }} />
+              <div className="room__monitor" onClick={(e) => { e.stopPropagation(); onEgg?.("monitor"); }} />
             </div>
-            <div className="room__server" />
+            <div className="room__server" onClick={() => onEgg?.("server")} />
           </div>
           <div className="office-grid" data-count={count}>
             {inRoom.map((a) => {
               const isThinking = thinkingIds.has(a.id);
+              const isArriving = arrivingIds.has(a.id);
               const stats = agentStats.get(a.id);
               const hasStats = stats && stats.messages > 0;
               return (
                 <div
                   key={a.id}
                   data-agent-id={a.id}
-                  className={`office-grid__seat ${selectedIds.has(a.id) ? "office-grid__seat--selected" : ""} ${isThinking ? "office-grid__seat--thinking" : ""}`}
+                  className={`office-grid__seat ${selectedIds.has(a.id) ? "office-grid__seat--selected" : ""} ${isThinking ? "office-grid__seat--thinking" : ""} ${isArriving ? "agent-arriving" : ""}`}
                   title={a.displayName}
                   onClick={(e) => onAgentClick(a, e.currentTarget, e)}
                 >
@@ -100,7 +105,7 @@ export function JarvisOffice({
                     </>
                   )}
                   {isThinking && <ThinkingBubble size="sm" />}
-                  <PixelAvatar agentId={a.id} size={32} />
+                  <PixelAvatar agentId={a.id} size={32} animation={isThinking ? "thinking" : "typing"} />
                   <span className="office-grid__name">{a.displayName}</span>
                   <span className="office-grid__activity">{getActivity(a.id)}</span>
                 </div>

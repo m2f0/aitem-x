@@ -209,16 +209,22 @@ export async function POST(req: NextRequest) {
         let totalTokensIn = 0;
         let totalTokensOut = 0;
 
+        function safeEnqueue(data: Uint8Array): boolean {
+          try {
+            controller.enqueue(data);
+            return true;
+          } catch {
+            return false;
+          }
+        }
+
         function processLine(line: string) {
           if (!line.trim()) return;
           try {
             const event = JSON.parse(line);
 
             if (event.type === "thinking" && event.subtype === "delta") {
-              controller.enqueue(encoder.encode(sseEvent({
-                type: "thinking",
-                text: event.text,
-              })));
+              safeEnqueue(encoder.encode(sseEvent({ type: "thinking", text: event.text })));
             } else if (event.type === "assistant" && event.message?.content?.[0]?.text) {
               const text = event.message.content[0].text;
               fullText += text;
@@ -226,17 +232,14 @@ export async function POST(req: NextRequest) {
                 totalTokensIn += event.message.usage.input_tokens ?? 0;
                 totalTokensOut += event.message.usage.output_tokens ?? 0;
               }
-              controller.enqueue(encoder.encode(sseEvent({
-                type: "chunk",
-                text,
-              })));
+              safeEnqueue(encoder.encode(sseEvent({ type: "chunk", text })));
             } else if (event.type === "result") {
               const resultText = event.result ?? fullText;
               if (event.usage) {
                 totalTokensIn += event.usage.input_tokens ?? 0;
                 totalTokensOut += event.usage.output_tokens ?? 0;
               }
-              controller.enqueue(encoder.encode(sseEvent({
+              safeEnqueue(encoder.encode(sseEvent({
                 type: "done",
                 agentName: persona.name,
                 fullText: resultText,
@@ -246,7 +249,7 @@ export async function POST(req: NextRequest) {
                 ...(sideEffect && { sideEffect }),
               })));
             } else if (event.type === "system" && event.subtype === "init") {
-              controller.enqueue(encoder.encode(sseEvent({
+              safeEnqueue(encoder.encode(sseEvent({
                 type: "status",
                 text: `Modelo: ${event.model ?? "unknown"}`,
               })));
@@ -262,18 +265,16 @@ export async function POST(req: NextRequest) {
         });
 
         proc.stderr!.on("data", (chunk: Buffer) => {
-          controller.enqueue(encoder.encode(sseEvent({
-            type: "log",
-            text: chunk.toString(),
-          })));
+          safeEnqueue(encoder.encode(sseEvent({ type: "log", text: chunk.toString() })));
         });
 
         proc.on("error", (err) => {
-          controller.enqueue(encoder.encode(sseEvent({
+          if (safeEnqueue(encoder.encode(sseEvent({
             type: "error",
             text: `CLI error: ${err.message}`,
-          })));
-          controller.close();
+          })))) {
+            try { controller.close(); } catch { /* ignore */ }
+          }
         });
 
         proc.on("close", (code, signal) => {
@@ -282,15 +283,14 @@ export async function POST(req: NextRequest) {
           if (signal || (code !== null && code !== 0)) {
             const isTimeout = !!signal;
             if (!isTimeout) clearChatId(agentId);
-
-            controller.enqueue(encoder.encode(sseEvent({
+            safeEnqueue(encoder.encode(sseEvent({
               type: "error",
               text: isTimeout
                 ? "O agente demorou demais para responder."
                 : `CLI exited with code ${code}`,
             })));
           }
-          controller.close();
+          try { controller.close(); } catch { /* Controller already closed (client disconnected) */ }
         });
       },
       cancel() {

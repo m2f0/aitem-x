@@ -29,16 +29,20 @@ interface KitchenProps {
   agents: Agent[];
   selectedIds: Set<string>;
   thinkingIds: Set<string>;
+  arrivingIds: Set<string>;
   agentStats: Map<string, AgentStats>;
   onAgentClick: (agent: Agent, element: HTMLElement, e: React.MouseEvent) => void;
+  onEgg?: (eggId: string) => void;
 }
 
 export function Kitchen({
   agents,
   selectedIds,
   thinkingIds,
+  arrivingIds,
   agentStats,
   onAgentClick,
+  onEgg,
 }: KitchenProps) {
   const inRoom = agents.filter((a) => a.location === "kitchen");
   const count = inRoom.length;
@@ -62,22 +66,23 @@ export function Kitchen({
       <div className="room__content">
         <div className="room__scene room__scene--kitchen">
           <div className="room__furniture room__furniture--kitchen">
-            <div className="room__counter">
+            <div className="room__counter" onClick={() => onEgg?.("counter")}>
               <div className="room__counter-top" />
             </div>
-            <div className="room__fridge" />
-            <div className="room__coffee-machine" />
+            <div className="room__fridge" onClick={() => onEgg?.("fridge")} />
+            <div className="room__coffee-machine" onClick={() => onEgg?.("coffee")} />
           </div>
           <div className="kitchen-grid" data-count={count}>
             {inRoom.map((a) => {
               const isThinking = thinkingIds.has(a.id);
+              const isArriving = arrivingIds.has(a.id);
               const stats = agentStats.get(a.id);
               const hasStats = stats && stats.messages > 0;
               return (
                 <div
                   key={a.id}
                   data-agent-id={a.id}
-                  className={`kitchen-grid__seat ${selectedIds.has(a.id) ? "kitchen-grid__seat--selected" : ""} ${isThinking ? "kitchen-grid__seat--thinking" : ""}`}
+                  className={`kitchen-grid__seat ${selectedIds.has(a.id) ? "kitchen-grid__seat--selected" : ""} ${isThinking ? "kitchen-grid__seat--thinking" : ""} ${isArriving ? "agent-arriving" : ""}`}
                   title={a.displayName}
                   onClick={(e) => onAgentClick(a, e.currentTarget, e)}
                 >
@@ -87,7 +92,7 @@ export function Kitchen({
                     </span>
                   )}
                   {isThinking && <ThinkingBubble size="sm" />}
-                  <PixelAvatar agentId={a.id} size={32} />
+                  <PixelAvatar agentId={a.id} size={32} animation={isThinking ? "thinking" : "sipping"} />
                   <span className="kitchen-grid__name">{a.displayName}</span>
                   <span className="kitchen-grid__activity">{getActivity(a.id)}</span>
                 </div>
