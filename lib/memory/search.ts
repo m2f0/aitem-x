@@ -92,10 +92,10 @@ export async function search(
   query: string,
   options: SearchOptions = {}
 ): Promise<SearchResult[]> {
-  const ms = getIndex();
-  if (ms.documentCount === 0) {
+  if (getIndex().documentCount === 0) {
     await buildIndex();
   }
+  const ms = getIndex(); // re-read after potential buildIndex reassignment
 
   const raw = ms.search(query, { fuzzy: 0.2, prefix: true });
   let results = raw.map((r) => {

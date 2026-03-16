@@ -58,6 +58,19 @@ describe("session", () => {
     expect(entries[0].content).toContain("Decisão sobre sprint");
   });
 
+  it("checkpoint mantém apenas as últimas 50 mensagens", async () => {
+    const { checkpoint, recover } = await import("../session");
+    const messages: ConversationMessage[] = Array.from({ length: 60 }, (_, i) => ({
+      role: "user" as const,
+      text: `msg ${i}`,
+    }));
+    await checkpoint("pm", messages);
+    const cp = await recover("pm");
+    expect(cp?.messages).toHaveLength(50);
+    expect(cp?.messages[0].text).toBe("msg 10"); // first of last 50
+    expect(cp?.messages[49].text).toBe("msg 59"); // last message
+  });
+
   it("checkpoint sobrescreve checkpoint anterior", async () => {
     const { checkpoint, recover } = await import("../session");
     await checkpoint("analyst", msgs);

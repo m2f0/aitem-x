@@ -4,6 +4,7 @@ import path from "path";
 import type { InjectContext, ConversationMessage } from "./types";
 import { readCategory } from "./vault";
 import { search } from "./search";
+import { recover } from "./session";
 
 const TOKEN_BUDGET = 2000;
 
@@ -12,7 +13,7 @@ function memoryDir(): string {
 }
 
 function projectPath(): string {
-  return path.join(memoryDir(), "_project.md");
+  return path.join(memoryDir(), "project.md");
 }
 
 function estimateTokens(text: string): number {
@@ -51,6 +52,11 @@ export async function buildContext(
     .filter((line) => line.includes("[ ]"))
     .map((line) => line.trim());
 
+  // 5b. Recover checkpoint para determinar recovering/recoverySnapshot
+  const checkpoint = await recover(agentId);
+  const recovering = options?.recovering ?? !!checkpoint;
+  const recoverySnapshot = options?.recoverySnapshot ?? checkpoint?.messages;
+
   // 6. Estimar tokens e cortar se necessário
   let tokenEstimate = estimateTokens(projectContext);
   let finalDecisions = decisions;
@@ -82,13 +88,13 @@ export async function buildContext(
     lessons: finalLessons,
     tasks,
     tokenEstimate,
-    recovering: options.recovering,
-    recoverySnapshot: options.recoverySnapshot,
+    recovering,
+    recoverySnapshot,
   };
 }
 
 export function buildTextBlock(ctx: InjectContext): string {
-  const lines: string[] = ["---", "MEMORY CONTEXT"];
+  const lines: string[] = ["\n\n## MEMORY CONTEXT"];
 
   lines.push(`\nProject:\n${ctx.projectContext.trim()}`);
 
@@ -119,6 +125,6 @@ export function buildTextBlock(ctx: InjectContext): string {
     lines.push(`\nRecovering previous session:\n${recent}`);
   }
 
-  lines.push("---");
+  lines.push("\n---\n");
   return lines.join("\n");
 }

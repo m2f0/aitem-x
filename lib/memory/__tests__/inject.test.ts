@@ -9,8 +9,8 @@ let tmpDir: string;
 beforeEach(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "inject-test-"));
   process.env.MEMORY_DIR_OVERRIDE = tmpDir;
-  // Criar _project.md mínimo
-  fs.writeFileSync(path.join(tmpDir, "_project.md"), "# Project\nStack: Next.js");
+  // Criar project.md mínimo
+  fs.writeFileSync(path.join(tmpDir, "project.md"), "# Project\nStack: Next.js");
 });
 
 afterEach(async () => {
