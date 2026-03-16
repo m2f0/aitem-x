@@ -44,6 +44,12 @@ export interface AgentStats {
   tokensOut: number;
 }
 
+interface RecoverData {
+  agentId: string;
+  messages: ConversationMessage[];
+  chatId?: string;
+}
+
 let responseCounter = 0;
 
 interface StreamCallbacks {
@@ -137,6 +143,8 @@ export function MainContent() {
   const abortControllers = useRef<Map<string, AbortController>>(new Map());
   const containerRef = useRef<HTMLDivElement>(null);
   const loadedRef = useRef(false);
+  const openBubbleIds = useRef<Set<string>>(new Set());
+  const pendingRecoverRef = useRef<RecoverData | null>(null);
   const [toasts, setToasts] = useState<ToastEvent[]>([]);
   const toastIdRef = useRef(0);
 
@@ -226,6 +234,42 @@ export function MainContent() {
   }, []);
 
   useEffect(() => {
+    const interval = setInterval(async () => {
+      for (const agentId of openBubbleIds.current) {
+        const messages = conversationsRef.current.get(agentId);
+        if (messages && messages.length > 0) {
+          const nonInternal = messages.filter((m) => !m.internal);
+          await fetch("/api/memory/checkpoint", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ agentId, messages: nonInternal }),
+          }).catch(() => {});
+        }
+      }
+    }, 30_000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    const handler = () => {
+      for (const agentId of openBubbleIds.current) {
+        const messages = conversationsRef.current.get(agentId);
+        if (messages && messages.length > 0) {
+          navigator.sendBeacon(
+            "/api/memory/checkpoint",
+            new Blob(
+              [JSON.stringify({ agentId, messages: messages.filter((m) => !m.internal) })],
+              { type: "application/json" }
+            )
+          );
+        }
+      }
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, []);
+
+  useEffect(() => {
     if (filteredAgents.length === 0) return;
     const prev = prevLocationsRef.current;
     const newTransitions: TransitionEvent[] = [];
@@ -272,12 +316,26 @@ export function MainContent() {
   }, [filteredAgents, addToast]);
 
   const dismissResponse = useCallback((agentId: string) => {
+    openBubbleIds.current.delete(agentId);
     setAgentResponses((prev) => {
       const next = new Map(prev);
       next.delete(agentId);
       return next;
     });
   }, []);
+
+  const handleCloseWithHandoff = useCallback((agentId: string) => {
+    const messages = conversationsRef.current.get(agentId) ?? [];
+    const nonInternal = messages.filter((m) => !m.internal);
+    if (nonInternal.length > 0) {
+      fetch("/api/memory/checkpoint", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agentId, messages: nonInternal }),
+      }).catch(() => {});
+    }
+    dismissResponse(agentId);
+  }, [dismissResponse]);
 
   const bringToFront = useCallback((agentId: string) => {
     setAgentResponses((prev) => {
@@ -292,6 +350,7 @@ export function MainContent() {
     if (!msgs || msgs.length === 0) return false;
 
     const lastAgentMsg = [...msgs].reverse().find((m) => m.role === "agent");
+    openBubbleIds.current.add(agent.id);
     setAgentResponses((prev) =>
       new Map(prev).set(agent.id, {
         text: lastAgentMsg?.text ?? "",
@@ -304,6 +363,7 @@ export function MainContent() {
   }, []);
 
   const openEmptyBubble = useCallback((agent: Agent) => {
+    openBubbleIds.current.add(agent.id);
     setAgentResponses((prev) =>
       new Map(prev).set(agent.id, {
         text: "",
@@ -403,6 +463,7 @@ export function MainContent() {
       setStats(agentId, { messages: baseMessages, tokensIn: baseTokensIn, tokensOut: baseTokensOut });
 
       setThinkingIds((prev) => new Set(prev).add(agentId));
+      openBubbleIds.current.add(agentId);
       playSound("send");
 
       const order = ++responseCounter;
@@ -649,6 +710,7 @@ export function MainContent() {
         onReply={handleReply}
         onFocus={bringToFront}
         onStop={stopAgent}
+        onCloseWithHandoff={handleCloseWithHandoff}
       />
       <EventToast toasts={toasts} onDismiss={dismissToast} />
       <RoomTransition transitions={transitions} onDone={dismissTransition} />

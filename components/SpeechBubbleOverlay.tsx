@@ -15,6 +15,7 @@ interface SpeechBubbleOverlayProps {
   onReply: (agentId: string, message: string) => void;
   onFocus: (agentId: string) => void;
   onStop: (agentId: string) => void;
+  onCloseWithHandoff: (agentId: string) => void;
 }
 
 interface AgentRect { cx: number; top: number; bottom: number }
@@ -139,7 +140,7 @@ const CURSOR_MAP: Record<ResizeHandle, string> = {
 
 export function SpeechBubbleOverlay({
   responses, conversations, thinkingIds, streamingIds, thinkingTexts,
-  onDismiss, onReply, onFocus, onStop,
+  onDismiss, onReply, onFocus, onStop, onCloseWithHandoff,
 }: SpeechBubbleOverlayProps) {
   const [rects, setRects] = useState<Map<string, AgentRect>>(new Map());
   const savedSizes = useRef<Map<string, BubbleSize>>(new Map());
@@ -237,7 +238,7 @@ export function SpeechBubbleOverlay({
         if (left + bubbleW > vw - EDGE) left = vw - EDGE - bubbleW;
 
         const tailLeft = Math.max(12, Math.min(rect.cx - left, bubbleW - 12));
-        const msgs = conversations.get(agentId) ?? [];
+        const msgs = (conversations.get(agentId) ?? []).filter((m) => !m.internal);
         const isThinking = thinkingIds.has(agentId);
         const isStreaming = streamingIds.has(agentId);
 
@@ -274,7 +275,7 @@ export function SpeechBubbleOverlay({
                 {(isThinking || isStreaming) && (
                   <button className="speech-overlay__stop" onClick={() => onStop(agentId)} title="Parar">■</button>
                 )}
-                <button className="speech-overlay__close" onClick={() => onDismiss(agentId)} title="Fechar">✕</button>
+                <button className="speech-overlay__close" onClick={() => onCloseWithHandoff(agentId)} title="Fechar">✕</button>
               </div>
             </div>
             <ChatThread messages={msgs} isThinking={isThinking} isStreaming={isStreaming} thinkingText={thinkingTexts.get(agentId)} />
