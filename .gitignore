@@ -35,8 +35,10 @@ Thumbs.db
 docs/session-state.json
 docs/chat-sessions.json
 
-# Memory bank conversations (auto-saved, can be large)
+# Memory Vault internals
+.vault/
 .memory/conversations/
+.memory/**/*.bak
 
 # Cursor
 .cursor/

@@ -25,6 +25,10 @@ function conversationDir(): string {
   return path.join(MEMORY_DIR, "conversations");
 }
 
+/**
+ * @deprecated Use lib/memory/inject.buildContext() instead.
+ * Kept for backward compatibility — will be removed in a future version.
+ */
 export function loadMemoryBank(agentId: string): string | null {
   const agentFile = agentPath(agentId);
   const projFile = projectPath();

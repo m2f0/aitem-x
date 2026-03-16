@@ -13,7 +13,8 @@ import {
   setChatId,
   clearChatId,
 } from "@/lib/bmad/chat-sessions";
-import { loadMemoryBank } from "@/lib/bmad/memory-bank";
+import { buildContext, buildTextBlock } from "@/lib/memory/inject";
+import type { ConversationMessage } from "@/lib/memory/types";
 
 const WORKSPACE = process.cwd();
 
@@ -155,11 +156,14 @@ function buildSessionContextBlock(): string {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { agentId, command, action, modelId } = body as {
+    const { agentId, command, action, modelId, internalCommand, recovering, recoverySnapshot } = body as {
       agentId: string;
       command?: string;
       action?: string;
       modelId?: string;
+      internalCommand?: boolean;
+      recovering?: boolean;
+      recoverySnapshot?: ConversationMessage[];
     };
 
     if (!agentId) {
@@ -184,6 +188,45 @@ export async function POST(req: NextRequest) {
         timestamp: new Date().toISOString(),
         mode: "error",
       });
+    }
+
+    // Internal command — returns plain JSON, never enters the normal spawn flow.
+    // Convention: __internal:{type}__ — strip both delimiters before dispatch.
+    if (internalCommand && typeof command === "string" && command.startsWith("__internal:")) {
+      const internalType = command.replace(/^__internal:|__$/g, "");
+
+      if (internalType === "handoff-summary") {
+        const existingChatId = getChatId(agentId);
+        if (!existingChatId) return NextResponse.json({ summary: null });
+
+        return new Promise<Response>((resolve) => {
+          const { node, index } = CURSOR_AGENT;
+          const args = [
+            index,
+            "prompt",
+            "--resume", existingChatId,
+            "--output-format", "json",
+            "--trust",
+            "--workspace", WORKSPACE,
+            "Summarize this session in 3 concise bullet points for memory handoff. Reply with only the bullet points.",
+          ];
+
+          let output = "";
+          const proc = spawn(node, args, { env: getAgentEnv() });
+          proc.stdout!.on("data", (d: Buffer) => { output += d.toString(); });
+          proc.on("close", () => {
+            try {
+              const parsed = JSON.parse(output);
+              resolve(NextResponse.json({ summary: parsed.result ?? output.trim() }));
+            } catch {
+              resolve(NextResponse.json({ summary: output.trim() }));
+            }
+          });
+          proc.on("error", () => resolve(NextResponse.json({ summary: null })));
+        });
+      }
+
+      return NextResponse.json({ summary: null });
     }
 
     const normalizedCmd = command.trim().toLowerCase().replace(/^\*/, "");
@@ -220,11 +263,12 @@ export async function POST(req: NextRequest) {
         setChatId(agentId, chatId);
 
         const mdcContent = getAgentMdcContent(agentId);
-        const memory = loadMemoryBank(agentId);
+        const injectCtx = await buildContext(agentId, command, { recovering, recoverySnapshot });
+        const memory = buildTextBlock(injectCtx);
 
         const parts: string[] = [];
         if (mdcContent) parts.push(mdcContent);
-        if (memory) parts.push(`---\nMemory Bank (persistent knowledge):\n${memory}`);
+        if (memory) parts.push(memory);
         if (sessionContext) parts.push(sessionContext);
         parts.push(`---\nUser message:\n${command}`);
 
