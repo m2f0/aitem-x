@@ -8,6 +8,7 @@ import { FilterProvider } from "./FilterContext";
 import { DayNightCycle } from "./DayNightCycle";
 import { useEasterEggs } from "./EasterEggs";
 import { useDashboardContext } from "./AgentsProvider";
+import { MemoryVault } from "./MemoryVault";
 
 const EggContext = createContext<(eggId: string) => void>(() => {});
 export const useEggTrigger = () => useContext(EggContext);
@@ -30,6 +31,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <main className="layout__main">{children}</main>
             </div>
             <EggPopup />
+            <MemoryVault open={vaultOpen} onClose={() => setVaultOpen(false)} />
           </div>
         </FilterProvider>
       </ModelProvider>
