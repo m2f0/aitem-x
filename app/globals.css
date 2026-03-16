@@ -232,6 +232,22 @@ body {
   font-size: var(--font-size-base);
 }
 
+.topbar-btn {
+  background: none;
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-family: var(--font-pixel);
+  font-size: 0.7rem;
+  padding: 2px 6px;
+  cursor: pointer;
+  opacity: 0.8;
+  transition: opacity 0.15s;
+}
+.topbar-btn:hover {
+  opacity: 1;
+  background: var(--color-bg-panel);
+}
+
 /* Model Bar - Office-style dropdown menu (pixel-art design system) */
 .model-bar {
   display: flex;

@@ -10,10 +10,23 @@ import {
 } from "@/lib/memory/vault";
 import type { VaultCategory } from "@/lib/memory/types";
 
+function validateAgentId(agentId: string | null): agentId is string {
+  return !!agentId && /^[\w\-]+$/.test(agentId);
+}
+
+const VALID_CATEGORIES = new Set(["decisions", "lessons", "tasks", "projects", "handoffs"]);
+function validateCategory(cat: string | null): cat is VaultCategory {
+  return !!cat && VALID_CATEGORIES.has(cat);
+}
+
+function validateId(id: string | null): id is string {
+  return !!id && /^\d+$/.test(id);
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
   const agentId = searchParams.get("agentId");
-  const category = searchParams.get("category") as VaultCategory | null;
+  const category = searchParams.get("category");
   const counts = searchParams.get("counts");
 
   // No agentId → list all agents
@@ -26,6 +39,10 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  if (!validateAgentId(agentId)) {
+    return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
+  }
+
   // counts=true → return category counts for agent
   if (counts === "true") {
     try {
@@ -36,9 +53,9 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  if (!category) {
+  if (!validateCategory(category)) {
     return NextResponse.json(
-      { error: "agentId e category são obrigatórios" },
+      { error: "Invalid parameter" },
       { status: 400 }
     );
   }
@@ -55,7 +72,15 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const { agentId, category, content, tags } = body;
 
-  if (!agentId || !category || !content) {
+  if (!validateAgentId(agentId)) {
+    return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
+  }
+
+  if (!validateCategory(category)) {
+    return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
+  }
+
+  if (!content) {
     return NextResponse.json(
       { error: "agentId, category e content são obrigatórios" },
       { status: 400 }
@@ -74,7 +99,19 @@ export async function PUT(req: NextRequest) {
   const body = await req.json();
   const { agentId, category, id, content } = body;
 
-  if (!agentId || !category || !id || !content) {
+  if (!validateAgentId(agentId)) {
+    return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
+  }
+
+  if (!validateCategory(category)) {
+    return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
+  }
+
+  if (!validateId(String(id ?? ""))) {
+    return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
+  }
+
+  if (!content) {
     return NextResponse.json(
       { error: "agentId, category, id e content são obrigatórios" },
       { status: 400 }
@@ -93,11 +130,16 @@ export async function DELETE(req: NextRequest) {
   const body = await req.json();
   const { agentId, category, id } = body;
 
-  if (!agentId || !category || !id) {
-    return NextResponse.json(
-      { error: "agentId, category e id são obrigatórios" },
-      { status: 400 }
-    );
+  if (!validateAgentId(agentId)) {
+    return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
+  }
+
+  if (!validateCategory(category)) {
+    return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
+  }
+
+  if (!validateId(String(id ?? ""))) {
+    return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
   }
 
   try {

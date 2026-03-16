@@ -2,11 +2,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkpoint, recover } from "@/lib/memory/session";
 
+function validateAgentId(agentId: string | null | undefined): agentId is string {
+  return !!agentId && /^[\w\-]+$/.test(agentId);
+}
+
 export async function POST(req: NextRequest) {
   const body = await req.json();
   const { agentId, messages, chatId } = body;
 
-  if (!agentId || !messages) {
+  if (!validateAgentId(agentId)) {
+    return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
+  }
+
+  if (!messages) {
     return NextResponse.json({ error: "agentId e messages são obrigatórios" }, { status: 400 });
   }
 
@@ -22,8 +30,8 @@ export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
   const agentId = searchParams.get("agentId");
 
-  if (!agentId) {
-    return NextResponse.json({ error: "agentId é obrigatório" }, { status: 400 });
+  if (!validateAgentId(agentId)) {
+    return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
   }
 
   try {

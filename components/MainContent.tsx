@@ -65,12 +65,19 @@ async function streamCommandToAgent(
   command: string,
   callbacks: StreamCallbacks,
   signal?: AbortSignal,
-  modelId?: string
+  modelId?: string,
+  recovering?: boolean,
+  recoverySnapshot?: ConversationMessage[]
 ): Promise<void> {
   const res = await fetch("/api/agents/command", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ agentId, command, modelId: modelId || undefined }),
+    body: JSON.stringify({
+      agentId,
+      command,
+      modelId: modelId || undefined,
+      ...(recovering ? { recovering: true, recoverySnapshot } : {}),
+    }),
     signal,
   });
 
@@ -334,6 +341,15 @@ export function MainContent() {
         body: JSON.stringify({ agentId, messages: nonInternal }),
       }).catch(() => {});
     }
+    if (nonInternal.length >= 3) {
+      streamCommandToAgent(agentId, "__internal:handoff-summary__", {
+        onChunk() {},
+        onThinking() {},
+        onStatus() {},
+        onDone() {},
+        onError() {},
+      });
+    }
     dismissResponse(agentId);
   }, [dismissResponse]);
 
@@ -362,7 +378,7 @@ export function MainContent() {
     return true;
   }, []);
 
-  const openEmptyBubble = useCallback((agent: Agent) => {
+  const openEmptyBubble = useCallback(async (agent: Agent) => {
     openBubbleIds.current.add(agent.id);
     setAgentResponses((prev) =>
       new Map(prev).set(agent.id, {
@@ -372,6 +388,19 @@ export function MainContent() {
         order: ++responseCounter,
       })
     );
+    try {
+      const recoverRes = await fetch(`/api/memory/checkpoint?agentId=${agent.id}`);
+      if (recoverRes.ok) {
+        const { checkpoint } = await recoverRes.json();
+        if (checkpoint) {
+          pendingRecoverRef.current = {
+            agentId: agent.id,
+            messages: checkpoint.messages,
+            chatId: checkpoint.chatId,
+          };
+        }
+      }
+    } catch { /* ignore recovery errors */ }
   }, []);
 
   const handleAgentClick = useCallback(
@@ -468,6 +497,9 @@ export function MainContent() {
 
       const order = ++responseCounter;
       let streamedText = "";
+
+      const pendingRecover = pendingRecoverRef.current?.agentId === agentId ? pendingRecoverRef.current : null;
+      if (pendingRecover) pendingRecoverRef.current = null;
 
       streamCommandToAgent(agentId, command, {
         onThinking(text) {
@@ -596,7 +628,7 @@ export function MainContent() {
             order,
           }));
         },
-      }, controller.signal, modelId).catch((err) => {
+      }, controller.signal, modelId, !!pendingRecover, pendingRecover?.messages).catch((err) => {
         if (controller.signal.aborted) return;
         setThinkingIds((prev) => {
           const next = new Set(prev);

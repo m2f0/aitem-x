@@ -3,12 +3,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { search } from "@/lib/memory/search";
 import type { VaultCategory } from "@/lib/memory/types";
 
+function validateAgentId(agentId: string | null | undefined): agentId is string {
+  return !!agentId && /^[\w\-]+$/.test(agentId);
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
   const q = searchParams.get("q") ?? "";
-  const agentId = searchParams.get("agentId") ?? undefined;
+  const rawAgentId = searchParams.get("agentId");
   const category = (searchParams.get("category") as VaultCategory) ?? undefined;
   const limit = searchParams.get("limit") ? Number(searchParams.get("limit")) : 10;
+
+  if (rawAgentId !== null && !validateAgentId(rawAgentId)) {
+    return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
+  }
+
+  const agentId = rawAgentId ?? undefined;
 
   if (!q.trim()) {
     return NextResponse.json({ results: [] });
