@@ -6,7 +6,7 @@ import {
   parseAgentPersona,
   getAgentMdcContent,
 } from "@/lib/bmad/parse-persona";
-import { writeSession, clearSession } from "@/lib/bmad/parse-session";
+import { readSession, writeSession, clearSession } from "@/lib/bmad/parse-session";
 import { parseAgentManifest } from "@/lib/bmad/parse-agents";
 import {
   getChatId,
@@ -62,12 +62,30 @@ function handleWorkflowCommand(
   cmd: string,
   agentId: string
 ): string | null {
+  const isExit =
+    cmd === "exit" ||
+    cmd === "5" ||
+    cmd.includes("*exit") ||
+    cmd.includes("exit party") ||
+    cmd.includes("sair do party") ||
+    cmd.includes("desativar party") ||
+    cmd.includes("encerrar party") ||
+    cmd.includes("desativar o party") ||
+    cmd.includes("encerrar o party") ||
+    cmd.includes("sair party") ||
+    (cmd.includes("party") && (cmd.includes("exit") || cmd.includes("sair") || cmd.includes("desativ") || cmd.includes("encerr") || cmd.includes("end") || cmd.includes("stop") || cmd.includes("off")));
+  if (isExit) {
+    clearSession();
+    return "session-cleared";
+  }
+
   const isPartyMode =
     cmd === "party-mode" ||
     cmd === "party mode" ||
     cmd === "4" ||
     (cmd.includes("party") && cmd.includes("mode")) ||
-    cmd.includes("party-mode");
+    cmd.includes("party-mode") ||
+    (cmd.includes("ativ") && cmd.includes("party"));
 
   if (isPartyMode) {
     const allAgents = parseAgentManifest();
@@ -81,12 +99,6 @@ function handleWorkflowCommand(
       startedBy: agentId,
     });
     return "party-mode-activated";
-  }
-
-  const isExit = cmd === "exit" || cmd === "5" || cmd.includes("*exit");
-  if (isExit) {
-    clearSession();
-    return "session-cleared";
   }
 
   return null;
@@ -120,13 +132,34 @@ function sseEvent(data: Record<string, unknown>): string {
   return `data: ${JSON.stringify(data)}\n\n`;
 }
 
+function buildSessionContextBlock(): string {
+  const session = readSession();
+  if (!session.activeWorkflow || session.participants.length === 0) return "";
+
+  const manifest = parseAgentManifest();
+  const nameToDisplay = new Map(manifest.map((a) => [a.name, a.displayName]));
+  const participantNames = session.participants
+    .map((id) => nameToDisplay.get(id) ?? id)
+    .join(", ");
+
+  return [
+    "---",
+    "SESSION CONTEXT (current state - you must use this):",
+    `Party mode is ACTIVE. Workflow: ${session.workflowLabel || session.activeWorkflow}.`,
+    `All ${session.participants.length} agents are in the ${session.location} room: ${participantNames}.`,
+    "When the user asks who is in the room, list all these agents. They are present and available.",
+    "---",
+  ].join("\n");
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { agentId, command, action } = body as {
+    const { agentId, command, action, modelId } = body as {
       agentId: string;
       command?: string;
       action?: string;
+      modelId?: string;
     };
 
     if (!agentId) {
@@ -156,10 +189,32 @@ export async function POST(req: NextRequest) {
     const normalizedCmd = command.trim().toLowerCase().replace(/^\*/, "");
     const sideEffect = handleWorkflowCommand(normalizedCmd, agentId);
 
+    if (sideEffect === "party-mode-activated") {
+      const allAgents = parseAgentManifest();
+      return NextResponse.json({
+        agentId,
+        response: `Party mode ativado! ${allAgents.length} agentes na sala de conferência.`,
+        agentName: persona.name,
+        timestamp: new Date().toISOString(),
+        sideEffect: "party-mode-activated",
+      });
+    }
+    if (sideEffect === "session-cleared") {
+      return NextResponse.json({
+        agentId,
+        response: "Party mode encerrado. Os agentes retornaram às suas posições.",
+        agentName: persona.name,
+        timestamp: new Date().toISOString(),
+        sideEffect: "session-cleared",
+      });
+    }
+
     let chatId = getChatId(agentId);
     let messageToSend: string;
 
     try {
+      const sessionContext = buildSessionContextBlock();
+
       if (!chatId) {
         chatId = await createChatSession();
         setChatId(agentId, chatId);
@@ -170,11 +225,14 @@ export async function POST(req: NextRequest) {
         const parts: string[] = [];
         if (mdcContent) parts.push(mdcContent);
         if (memory) parts.push(`---\nMemory Bank (persistent knowledge):\n${memory}`);
+        if (sessionContext) parts.push(sessionContext);
         parts.push(`---\nUser message:\n${command}`);
 
         messageToSend = parts.join("\n\n");
       } else {
-        messageToSend = command;
+        messageToSend = sessionContext
+          ? `${sessionContext}\n\nUser message:\n${command}`
+          : command;
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Session error";
@@ -194,6 +252,7 @@ export async function POST(req: NextRequest) {
       "--trust",
       "--workspace", WORKSPACE,
       "--resume", chatId,
+      ...(modelId && modelId.trim() ? ["--model", modelId.trim()] : []),
       "--",
       messageToSend,
     ];

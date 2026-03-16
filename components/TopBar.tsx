@@ -7,7 +7,11 @@ import {
   startBgm, stopBgm, isBgmPlaying, getBgmPreference,
 } from "@/lib/sound";
 
-export function TopBar() {
+interface TopBarProps {
+  onEgg?: (eggId: string) => void;
+}
+
+export function TopBar({ onEgg }: TopBarProps) {
   const { config } = useDashboardContext();
   const [time, setTime] = useState("");
   const [muted, setMutedState] = useState(true);
@@ -69,7 +73,7 @@ export function TopBar() {
 
   return (
     <header className="top-bar">
-      <span className="top-bar__title">
+      <span className="top-bar__title" onClick={() => onEgg?.("title")} style={{ cursor: "pointer" }}>
         {projectName.toUpperCase()} — BMAD v{version}
       </span>
       <div className="top-bar__actions">
@@ -87,7 +91,7 @@ export function TopBar() {
         >
           {muted ? "♪✕" : "♪"}
         </button>
-        <span className="top-bar__clock">TIME {time}</span>
+        <span className="top-bar__clock" onClick={() => onEgg?.("clock")} style={{ cursor: "pointer" }}>TIME {time}</span>
       </div>
     </header>
   );

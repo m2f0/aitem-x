@@ -11,10 +11,12 @@ import { SpeechBubbleOverlay } from "./SpeechBubbleOverlay";
 import { EventToast, type ToastEvent } from "./EventToast";
 import { RoomTransition, type TransitionEvent } from "./RoomTransition";
 import { QuestLog } from "./QuestLog";
-import { useEasterEggs } from "./EasterEggs";
+import { useEggTrigger } from "./Layout";
+import { useModelSelection } from "./ModelBar";
 import { useDashboardContext } from "./AgentsProvider";
 import { playSound } from "@/lib/sound";
 import { recordInteraction, recordCoLocation } from "@/lib/synergy";
+import { parseMultiAgentResponse } from "@/lib/parseMultiAgentResponse";
 import type { Location } from "@/lib/types";
 
 const ROOM_LABELS: Record<Location, string> = {
@@ -57,12 +59,13 @@ async function streamCommandToAgent(
   agentId: string,
   command: string,
   callbacks: StreamCallbacks,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  modelId?: string
 ): Promise<void> {
   const res = await fetch("/api/agents/command", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ agentId, command }),
+    body: JSON.stringify({ agentId, command, modelId: modelId || undefined }),
     signal,
   });
 
@@ -117,7 +120,8 @@ async function streamCommandToAgent(
 export function MainContent() {
   const { agents, loading } = useDashboardContext();
   const workspaceAgents = agents.filter((a) => a.location === "workspace");
-  const { triggerEgg, EggPopup } = useEasterEggs();
+  const triggerEgg = useEggTrigger();
+  const { modelId } = useModelSelection();
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [popupAnchor, setPopupAnchor] = useState<DOMRect | null>(null);
@@ -484,6 +488,27 @@ export function MainContent() {
           } else {
             syncConversations(agentId, [...latest, { role: "agent" as const, text: finalText }]);
           }
+
+          const displayNameToId = new Map(agents.map((a) => [a.displayName.toLowerCase(), a.id]));
+          const segments = parseMultiAgentResponse(finalText, displayNameToId, agentId);
+          if (segments.length > 0) {
+            setAgentResponses((prev) => {
+              const next = new Map(prev);
+              for (const seg of segments) {
+                next.set(seg.agentId, {
+                  text: seg.message,
+                  agentName: seg.displayName,
+                  timestamp: new Date().toISOString(),
+                  order: ++responseCounter,
+                });
+              }
+              return next;
+            });
+            for (const seg of segments) {
+              const existing = conversationsRef.current.get(seg.agentId) ?? [];
+              syncConversations(seg.agentId, [...existing, { role: "agent" as const, text: seg.message }]);
+            }
+          }
         },
         onError(text) {
           setThinkingIds((prev) => {
@@ -510,7 +535,7 @@ export function MainContent() {
             order,
           }));
         },
-      }, controller.signal).catch((err) => {
+      }, controller.signal, modelId).catch((err) => {
         if (controller.signal.aborted) return;
         setThinkingIds((prev) => {
           const next = new Set(prev);
@@ -532,7 +557,7 @@ export function MainContent() {
         abortControllers.current.delete(agentId);
       });
     },
-    [syncConversations, setStats]
+    [syncConversations, setStats, agents, modelId]
   );
 
   const handleSendCommand = useCallback(
@@ -644,7 +669,6 @@ export function MainContent() {
           onClose={() => setQuestLogOpen(false)}
         />
       )}
-      <EggPopup />
     </div>
   );
 }
