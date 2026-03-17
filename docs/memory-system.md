@@ -1,6 +1,6 @@
 # Sistema de Memoria Persistente - AITeam Team Overview
 
-**Versao:** 2.0
+**Versao:** 2.1
 **Atualizado:** 2026-03-17
 **Status:** Implementado e em producao
 
@@ -8,10 +8,14 @@
 
 ## 1. Visao Geral
 
-O sistema resolve o problema de "morte de contexto" (*context death*): a cada nova sessao, agentes de IA perdem todo conhecimento acumulado. A solucao e uma arquitetura de quatro camadas complementares que persiste, estrutura, busca e injeta memoria automaticamente.
+O sistema resolve o problema de "morte de contexto" (*context death*): a cada nova sessao, agentes de IA perdem todo conhecimento acumulado. A solucao e uma arquitetura de cinco camadas complementares que persiste, estrutura, extrai, busca e injeta memoria automaticamente.
 
 ```
 ┌──────────────────────────────────────────────────┐
+│         Camada 5: Extracao via LLM               │
+│  extract.ts spawna Cursor CLI em sessao nova     │
+│  e extrai decisoes/licoes/handoffs/tasks         │
+├──────────────────────────────────────────────────┤
 │         Camada 4: Injecao de Contexto             │
 │  buildContext() compoe memoria relevante          │
 │  e a injeta no prompt de novas sessoes            │
@@ -66,7 +70,7 @@ Formato de cada arquivo:
 
 ### Checkpoints (`.memory/.vault/checkpoints/{agentId}.json`)
 
-Salvos via `POST /api/memory/checkpoint`. Usados para recovery quando o servidor reinicia no meio de uma sessao ativa. Validos por 2 horas (`TWO_HOURS_MS = 7_200_000`).
+Salvos automaticamente pelo `POST /api/memory/sleep`. Usados para recovery quando o servidor reinicia no meio de uma sessao ativa. Validos por 2 horas (`TWO_HOURS_MS = 7_200_000`).
 
 ```json
 {
@@ -96,7 +100,8 @@ Salvos via `POST /api/memory/checkpoint`. Usados para recovery quando o servidor
 ├── conversations/                 # Historico raw (gitignored)
 └── .vault/
     ├── index.json                 # Indice BM25 persistido do MiniSearch
-    └── checkpoints/{agentId}.json # Checkpoints de sessao
+    ├── checkpoints/{agentId}.json # Checkpoints de sessao
+    └── pending/{agentId}.json     # Fila de extracao LLM (um arquivo por agente)
 ```
 
 ### Categorias (`VaultCategory`)
@@ -105,7 +110,7 @@ Salvos via `POST /api/memory/checkpoint`. Usados para recovery quando o servidor
 |-----------|-----|
 | `decisions` | Decisoes tecnicas tomadas ("decidimos usar SSE", "vamos adotar...") |
 | `lessons` | Licoes aprendidas, bugs corrigidos, insights ("aprendi", "o problema era...") |
-| `handoffs` | Resumo automatico de cada sessao (gerado pelo `sleep()`) |
+| `handoffs` | Resumo de cada sessao — gerado pelo LLM via `extract.ts` (v2.1) ou manualmente |
 | `tasks` | Tarefas abertas no formato `- [ ] descricao` |
 | `projects` | Contexto do projeto (stack, arquitetura, objetivos) |
 
@@ -123,6 +128,7 @@ Conteudo da memoria em markdown livre.
 - `id` e `Date.now()` garantindo unicidade
 - Tags extraidas automaticamente via `/#(\w+)/g` do conteudo
 - Entradas ordenadas por `id` decrescente (mais recente primeiro)
+- Tag `#llm-extracted` indica entradas criadas pela Camada 5 (extracao via LLM)
 
 ### API do Vault (`lib/memory/vault.ts`)
 
@@ -245,17 +251,106 @@ POST /api/agents/command
 
 ---
 
-## 6. Session Lifecycle (`lib/memory/session.ts`)
+## 6. Camada 5: Extracao via LLM (`lib/memory/extract.ts`)
+
+**Novidade v2.1.** Ao encerrar uma sessao, o sistema spawna o Cursor Agent CLI em uma **nova sessao** com o transcript da conversa e extrai memorias estruturadas automaticamente.
+
+### Fluxo de encerramento de sessao
+
+```
+Usuario fecha janela do agente
+       │
+       ▼
+handleCloseWithHandoff() — components/MainContent.tsx
+       │
+       ▼
+POST /api/memory/sleep
+  ├── sleep(agentId, messages, summary?)   → checkpoint + handoff manual (se summary)
+  └── enqueuePending(agentId, messages, chatId?)  → .memory/.vault/pending/{agentId}.json
+       │
+       ▼ (trigger manual ou automatico)
+POST /api/memory/extract
+       │
+       ▼
+lib/memory/extract.ts — processPending(agentId)
+  ├── le .memory/.vault/pending/{agentId}.json
+  └── spawn cursor-agent NOVA SESSAO + transcript como prompt
+       │
+       ▼
+  parse JSON defensivo (regex + slice(0, MAX))
+  → appendEntry() por categoria com tag #llm-extracted
+  → remove pending file
+       │
+       ▼
+Memory Vault (.memory/{agentId}/)
+  decisions.md / lessons.md / handoffs.md / tasks.md / projects.md
+```
+
+### API de Extracao (`lib/memory/extract.ts`)
+
+```typescript
+enqueuePending(agentId, messages, chatId?)   // grava pending file
+parseExtractedJson(output)                   // parse defensivo do output do CLI
+processPending(agentId)                      // executa extracao completa
+listPendingAgents()                          // lista agentes com pending files
+```
+
+### Formato do Pending File (`.memory/.vault/pending/{agentId}.json`)
+
+```json
+{
+  "agentId": "bmad-master",
+  "chatId": "chat_abc123",
+  "queuedAt": 1773679871839,
+  "messages": [
+    { "role": "user", "text": "..." },
+    { "role": "agent", "text": "..." }
+  ]
+}
+```
+
+**Nota:** Um arquivo por agente — se `sleep()` for chamado duas vezes rapidamente, apenas a sessao mais recente e extraida (limitacao conhecida, aceita).
+
+### Prompt de Extracao
+
+Enviado ao Cursor CLI em sessao nova (sem `--resume`). Solicita JSON com:
+- `decisions` — escolhas tecnicas/arquiteturais (max 3)
+- `lessons` — bugs corrigidos, insights (max 3)
+- `handoffs` — paragrafo resumo da sessao (sempre 1)
+- `tasks` — itens abertos em formato checkbox (max 3)
+- `projects` — contexto de projeto novo (max 3)
+
+### Tratamento de Erros
+
+| Cenario | Comportamento |
+|---------|--------------|
+| CLI nao disponivel | Pending file permanece para retry manual |
+| Output nao e JSON valido | Pending file removido, sem entradas salvas |
+| Timeout CLI (>30s) | Pending file permanece, erro na response |
+| Sem pending file | `skipped: true` na response |
+
+### Tag `#llm-extracted` e Janela de Veto (10 min)
+
+Entradas criadas pela extracao LLM recebem `#llm-extracted` embutido no texto do conteudo. O `MemoryVault.tsx` detecta essas entradas e exibe:
+- Badge `🤖 llm` por 10 minutos apos a criacao
+- Botao `✕` para descartar rapidamente (chama `handleDelete`)
+
+Apos 10 minutos a entrada vira entrada normal (badge some).
+
+---
+
+## 7. Session Lifecycle (`lib/memory/session.ts`)
 
 ```typescript
 checkpoint(agentId, messages, chatId?)  // salva snapshot em .vault/checkpoints/
 recover(agentId)                         // le checkpoint se < 2h, null caso contrario
-sleep(agentId, messages, summary)        // salva handoff no vault + checkpoint final
+sleep(agentId, messages, summary)        // salva handoff no vault (se summary nao-vazio) + checkpoint
 ```
 
-**Fluxo `sleep`:**
-1. `appendEntry(agentId, "handoffs", summary)` — persiste resumo da sessao
+**Fluxo `sleep` (v2.1):**
+1. Se `summary` nao-vazio: `appendEntry(agentId, "handoffs", summary)` — persiste resumo manual
 2. `checkpoint(agentId, messages)` — salva snapshot das ultimas 50 mensagens
+3. *(Caller: `POST /api/memory/sleep` tambem chama `enqueuePending()` para extracao LLM)*
 
 **Fluxo `recover`:**
 - Checkpoint valido (< 2h) → `InjectContext.recovering = true` → injetado no prompt
@@ -263,7 +358,7 @@ sleep(agentId, messages, summary)        // salva handoff no vault + checkpoint 
 
 ---
 
-## 7. APIs REST
+## 8. APIs REST
 
 | Rota | Metodo | Descricao |
 |------|--------|-----------|
@@ -272,41 +367,81 @@ sleep(agentId, messages, summary)        // salva handoff no vault + checkpoint 
 | `/api/memory/vault` | PUT | Atualiza entrada existente |
 | `/api/memory/vault` | DELETE | Remove entrada |
 | `/api/memory/search` | POST | Busca BM25 no vault |
-| `/api/memory/checkpoint` | POST | Salva checkpoint de sessao |
+| `/api/memory/checkpoint` | POST | Salva checkpoint de sessao (uso interno) |
+| `/api/memory/sleep` | POST | Encerra sessao: checkpoint + enfileira extracao LLM |
+| `/api/memory/extract` | POST | Trigger manual de extracao LLM (agente ou --all) |
 | `/api/memory/migrate` | POST | Migra arquivos flat `.md` para estrutura vault |
 | `/api/memory` | GET/POST | Conversas (load, save) e project init |
 
----
+### `POST /api/memory/sleep` — Body
 
-## 8. Import Script (`scripts/import-conversations.mjs`)
+```json
+{ "agentId": "bmad-master", "messages": [...], "summary": "opcional" }
+```
 
-Importa o historico de conversas existente (`.memory/conversations/`) para o vault estruturado.
+### `POST /api/memory/extract` — Body e Response
 
-**O que importa:**
-- `handoffs` — resumo de cada sessao (agrupamento por gap de 15 min)
-- `decisions` — mensagens com keywords de decisao (PT + EN)
-- `lessons` — mensagens com keywords de licao (PT + EN)
-- `projects` — conteudo de `_project.md` para cada agente (uma vez, sem duplicar)
+```json
+// Agente especifico
+{ "agentId": "bmad-master" }
+→ { "agentId": "bmad-master", "extracted": { "decisions": 2, "lessons": 1, "handoffs": 1, "tasks": 0, "projects": 0 }, "skipped": false }
 
-**Uso:**
-```bash
-# Com servidor rodando em localhost:3000
-node scripts/import-conversations.mjs
+// Todos os agentes com pending
+{ "all": true }
+→ { "results": [{ "agentId": "...", "extracted": {...}, "skipped": false }] }
 ```
 
 ---
 
-## 9. UI: Memory Vault (`components/MemoryVault.tsx`)
+## 9. Scripts
+
+### `scripts/import-conversations.mjs` — Import por keyword
+
+Importa o historico de conversas existente (`.memory/conversations/`) para o vault usando keyword matching.
+
+**O que importa:** handoffs, decisions (keywords PT+EN), lessons (keywords PT+EN), projects (`_project.md`)
+
+```bash
+node scripts/import-conversations.mjs
+```
+
+### `scripts/extract-memories.mjs` — Extracao via LLM (v2.1)
+
+Processa conversas historicas via LLM. Requer servidor Next.js rodando.
+
+**Deduplicacao:** `.memory/.vault/extracted-sessions.json` registra sessoes ja processadas (chave = timestamp do arquivo mais antigo do grupo de sessao).
+
+```bash
+node scripts/extract-memories.mjs --agent bmad-master   # agente especifico
+node scripts/extract-memories.mjs --all                 # todos os agentes
+node scripts/extract-memories.mjs --all --dry-run       # preview sem salvar
+```
+
+---
+
+## 10. UI: Memory Vault (`components/MemoryVault.tsx`)
 
 Painel acessivel pelo botao cerebro (🧠) na TopBar. Permite:
 - Navegar agentes e categorias
 - Ler entradas com data e tags
 - Criar, editar e deletar entradas
 - Buscar por texto via BM25
+- **v2.1:** Badge `🤖 llm` + botao de veto para entradas `#llm-extracted` recentes (10 min)
 
 ---
 
-## 10. Gitignore e Versionamento
+## 11. Utilitario Compartilhado (`lib/bmad/cursor-agent.ts`)
+
+Extraido em v2.1 para uso por `command/route.ts` e `extract.ts`.
+
+```typescript
+resolveCursorAgent(): CursorAgentPaths  // localiza node.exe e index.js do Cursor CLI
+getAgentEnv(): NodeJS.ProcessEnv        // env com NODE_COMPILE_CACHE e CURSOR_INVOKED_AS
+```
+
+---
+
+## 12. Gitignore e Versionamento
 
 | Caminho | Versionar | Razao |
 |---------|-----------|-------|
@@ -314,17 +449,19 @@ Painel acessivel pelo botao cerebro (🧠) na TopBar. Permite:
 | `.memory/{agentId}/` | Sim | Vault estruturado com memorias valiosas |
 | `.memory/.vault/index.json` | Nao | Reconstruido automaticamente |
 | `.memory/.vault/checkpoints/` | Nao | Dados volateis de sessao |
+| `.memory/.vault/pending/` | Nao | Fila transiente de extracao |
+| `.memory/.vault/extracted-sessions.json` | Nao | Registro de dedup do script batch |
 | `.memory/conversations/` | Nao | Volume alto, dados transientes |
 | `docs/chat-sessions.json` | Nao | IDs de sessao volateis |
 
 ---
 
-## 11. Evolucao Planejada
+## 13. Evolucao Planejada
 
-| Fase | Feature | Prioridade |
-|------|---------|-----------|
-| v2.1 | Extracao automatica de memorias via LLM das conversas | Alta |
-| v2.2 | Busca semantica com embeddings (alem de BM25) | Media |
-| v2.3 | Knowledge graph — wiki-links entre memorias de agentes | Baixa |
-| v2.4 | Context profiles — ajustar injecao por tipo de tarefa | Baixa |
-| v3.0 | Sincronizacao com Obsidian vault | Baixa |
+| Fase | Feature | Prioridade | Status |
+|------|---------|-----------|--------|
+| v2.1 | Extracao automatica de memorias via LLM das conversas | Alta | **Implementado** |
+| v2.2 | Busca semantica com embeddings (alem de BM25) | Media | Pendente |
+| v2.3 | Knowledge graph — wiki-links entre memorias de agentes | Baixa | Pendente |
+| v2.4 | Context profiles — ajustar injecao por tipo de tarefa | Baixa | Pendente |
+| v3.0 | Sincronizacao com Obsidian vault | Baixa | Pendente |
