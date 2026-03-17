@@ -773,6 +773,89 @@ body {
   flex: 1;
 }
 
+.main-content__view-header {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--spacing-xs) 0;
+}
+
+/* View Toggle 2D/3D */
+.view-toggle {
+  font-family: var(--font-pixel);
+  font-size: var(--font-size-sm);
+  padding: var(--spacing-xs) var(--spacing-sm);
+  background: var(--color-bg-panel);
+  border: var(--border-width) var(--border-style) var(--color-border);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.view-toggle:hover {
+  border-color: var(--color-accent-green);
+  color: var(--color-accent-green);
+}
+
+.view-toggle--3d {
+  border-color: var(--color-accent-green);
+  color: var(--color-accent-green);
+}
+
+/* Scene 3D */
+.scene-3d {
+  border: var(--border-width) var(--border-style) var(--color-border);
+  background: var(--color-bg-dark);
+}
+
+.scene-3d-loading {
+  min-height: 400px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-panel);
+  font-family: var(--font-pixel);
+  color: var(--color-text-muted);
+}
+
+.scene-3d {
+  position: relative;
+}
+
+.scene-3d__workflow-banner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-xs) var(--spacing-sm);
+  background: rgba(243, 156, 18, 0.15);
+  border-bottom: 2px solid #f39c12;
+  font-size: var(--font-size-sm);
+  z-index: 10;
+}
+
+.scene-3d__workflow-icon {
+  font-size: 16px;
+}
+
+.scene-3d__workflow-label {
+  flex: 1;
+}
+
+.scene-3d__workflow-end {
+  background: transparent;
+  border: none;
+  color: var(--color-text);
+  cursor: pointer;
+  font-size: 18px;
+  padding: 0 4px;
+}
+
+.scene-3d__workflow-end:hover {
+  color: var(--color-accent-red);
+}
+
 /* Conference Room */
 .room {
   background: var(--color-bg-panel);
