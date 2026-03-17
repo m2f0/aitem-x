@@ -45,3 +45,6 @@ docs/chat-sessions.json
 
 # Playwright MCP logs
 .playwright-mcp/
+
+# Git worktrees
+.worktrees/
