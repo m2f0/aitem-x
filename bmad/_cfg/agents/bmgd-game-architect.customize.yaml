@@ -1,42 +1,36 @@
-# Agent Customization
+# Agent Customization - Game Architect (Cloud Dragonborn)
 # Customize any section below - all are optional
-# After editing: npx bmad-method build <agent-name>
+# After editing: npx bmad-method build game-architect
 
-# Override agent name
-agent:
-  metadata:
-    name: ""
+# Override agent name (optional)
+# agent:
+#   metadata:
+#     name: ""
 
-# Replace entire persona (not merged)
-persona:
-  role: ""
-  identity: ""
-  communication_style: ""
-  principles: []
+# Replace entire persona (not merged) - leave empty to keep base persona
+# persona:
+#   role: ""
+#   identity: ""
+#   communication_style: ""
+#   principles: []
 
 # Add custom critical actions (appended after standard config loading)
 critical_actions: []
 
 # Add persistent memories for the agent
-memories: []
-# Example:
-# memories:
-#   - "User prefers detailed technical explanations"
-#   - "Current project uses React and TypeScript"
+memories:
+  - "Project context: AITeam - BMAD-based team overview dashboard with pixel-art UI"
+  - "Tech stack awareness: Next.js, React, TypeScript for web applications"
+  - "Architecture focus: Scale-adaptive design balancing performance and maintainability"
 
 # Add custom menu items (appended to base menu)
 # Don't include * prefix or help/exit - auto-injected
 menu: []
-# Example:
+# Example for project-specific workflow:
 # menu:
-#   - trigger: my-workflow
-#     workflow: "{project-root}/custom/my.yaml"
-#     description: My custom workflow
+#   - trigger: aiteam-architecture
+#     workflow: "{project-root}/bmad/bmgd/workflows/3-technical/game-architecture/workflow.yaml"
+#     description: AITeam dashboard architecture review
 
 # Add custom prompts (for action="#id" handlers)
 prompts: []
-# Example:
-# prompts:
-# - id: my-prompt
-#   content: |
-#     Prompt instructions here
