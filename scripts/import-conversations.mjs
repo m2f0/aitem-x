@@ -315,6 +315,49 @@ async function processAgent(agentId) {
   return { handoffsCreated, decisionsCreated, lessonsCreated, sessionsSkipped, totalSessions: sessions.length };
 }
 
+// Import _project.md as a `projects` entry for each agent
+async function importProjectMemory() {
+  const projectFile = path.join(ROOT, '.memory', '_project.md');
+  if (!fs.existsSync(projectFile)) {
+    console.log('  _project.md not found, skipping project memory import.');
+    return;
+  }
+
+  const raw = fs.readFileSync(projectFile, 'utf8').trim();
+  if (raw.length < 50) {
+    console.log('  _project.md is empty or too short, skipping.');
+    return;
+  }
+
+  const tags = extractTags(raw);
+  let imported = 0;
+
+  for (const agent of AGENTS) {
+    // Check if a projects entry already exists to avoid duplicates
+    try {
+      const res = await fetch(`${VAULT_URL}?agentId=${agent}&category=projects`);
+      const data = await res.json();
+      if (data.entries && data.entries.length > 0) {
+        console.log(`  ${agent}: projects entry already exists, skipping.`);
+        continue;
+      }
+    } catch {
+      // if read fails, proceed to create
+    }
+
+    const content = `## Project Context: AITeam\n\n${raw}`;
+    try {
+      await postToVault({ agentId: agent, category: 'projects', content, tags });
+      imported++;
+      await sleep(REQUEST_DELAY_MS);
+    } catch (e) {
+      console.error(`  Error posting project memory for ${agent}: ${e.message}`);
+    }
+  }
+
+  console.log(`  Imported project memory for ${imported} agents.`);
+}
+
 async function main() {
   console.log('Memory Vault Import Script');
   console.log('==========================');
@@ -351,6 +394,10 @@ async function main() {
   // Warn about agents with test data (bmad-master has our test entry)
   console.log('\nNote: bmad-master has 1 test handoff entry from setup. Will add real sessions on top.');
 
+  // Import project memory (_project.md → projects category)
+  console.log('\nImporting project memory...');
+  await importProjectMemory();
+
   const totals = {};
   for (const agent of AGENTS) {
     totals[agent] = await processAgent(agent);
@@ -360,11 +407,11 @@ async function main() {
   console.log('\n' + '='.repeat(60));
   console.log('IMPORT COMPLETE — Summary');
   console.log('='.repeat(60));
-  console.log('\nAgent               | Handoffs | Decisions | Lessons | Skipped');
-  console.log('-'.repeat(70));
+  console.log('\nAgent               | Handoffs | Decisions | Lessons | Skipped | Sessions');
+  console.log('-'.repeat(75));
   for (const [agent, stats] of Object.entries(totals)) {
     const name = agent.padEnd(20);
-    console.log(`${name}| ${String(stats.handoffsCreated).padEnd(9)}| ${String(stats.decisionsCreated).padEnd(10)}| ${String(stats.lessonsCreated).padEnd(8)}| ${stats.sessionsSkipped}`);
+    console.log(`${name}| ${String(stats.handoffsCreated).padEnd(9)}| ${String(stats.decisionsCreated).padEnd(10)}| ${String(stats.lessonsCreated).padEnd(8)}| ${String(stats.sessionsSkipped).padEnd(8)} | ${stats.totalSessions}`);
   }
 
   // Verify final counts from API
