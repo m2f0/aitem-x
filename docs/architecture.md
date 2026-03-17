@@ -1,8 +1,7 @@
 # Arquitetura do Sistema - AITeam Team Overview
 
-**Versao:** 1.0  
-**Data:** 2026-03-15  
-**Autor:** Tech Writer Agent (BMAD Method)  
+**Versao:** 2.1
+**Atualizado:** 2026-03-17
 **Status:** Atual
 
 ---
@@ -101,9 +100,14 @@ O backend e composto por API Routes do Next.js que atuam como BFF (Backend For F
 | Rota | Metodo | Funcao | Protocolo |
 |------|--------|--------|-----------|
 | `/api/agents` | GET | Lista agentes com status | JSON |
-| `/api/agents/command` | POST | Envia comando ao agente | SSE |
+| `/api/agents/command` | POST | Envia comando ao agente com injecao de contexto | SSE |
 | `/api/config` | GET | Configuracao BMAD | JSON |
-| `/api/memory` | GET/POST | Memory bank e conversas | JSON |
+| `/api/memory` | GET/POST | Memory bank e conversas (legado v1) | JSON |
+| `/api/memory/vault` | GET/POST/PUT/DELETE | Vault estruturado por agente e categoria | JSON |
+| `/api/memory/search` | GET | Busca BM25 no vault de um agente | JSON |
+| `/api/memory/checkpoint` | POST | Salva checkpoint de conversa em disco | JSON |
+| `/api/memory/sleep` | POST | Encerra sessao e enfileira extracao LLM | JSON |
+| `/api/memory/extract` | POST | Dispara extracao LLM de memoria pendente | JSON |
 | `/api/session` | GET/POST | Estado da sessao | JSON |
 | `/api/session/stream` | GET | Mudancas de sessao | SSE |
 | `/api/sprint` | GET/POST | Status do sprint | JSON |
@@ -178,32 +182,82 @@ ReadableStream (SSE)
 SpeechBubbleOverlay renders response
 ```
 
-### 2.5 Sistema de Memoria
+### 2.5 Sistema de Memoria v2.1
+
+O sistema de memoria e composto por 5 camadas:
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  Camada 1 — Conversas                                    │
+│  .memory/conversations/{agentId}_{chatId}.json           │
+│  Auto-save 30s + sendBeacon via /api/memory/checkpoint   │
+├─────────────────────────────────────────────────────────┤
+│  Camada 2 — Vault Estruturado                            │
+│  .memory/.vault/{agentId}/{category}.json                │
+│  5 categorias: decisions, lessons, handoffs, tasks,      │
+│  projects. CRUD via /api/memory/vault                    │
+├─────────────────────────────────────────────────────────┤
+│  Camada 3 — Busca BM25 (MiniSearch)                      │
+│  Indice em memoria, reconstruido a cada request          │
+│  /api/memory/search?agentId=X&q=texto                    │
+├─────────────────────────────────────────────────────────┤
+│  Camada 4 — Injecao de Contexto                          │
+│  lib/memory/inject.ts — budget 2.000 tokens              │
+│  Prioridade: handoff > tasks > decisions/lessons > proj  │
+│  Chamado automaticamente em /api/agents/command          │
+├─────────────────────────────────────────────────────────┤
+│  Camada 5 — Extracao LLM (v2.1)                          │
+│  .memory/.vault/pending/{agentId}.json (fila)            │
+│  Cursor Agent CLI analisa transcript e extrai JSON       │
+│  /api/memory/sleep (enqueue) + /api/memory/extract       │
+│  Badge 🤖 llm + janela de veto de 10 minutos             │
+└─────────────────────────────────────────────────────────┘
+```
+
+**Estrutura de diretorios:**
 
 ```
 .memory/
-├── _project.md              # Conhecimento global do projeto
-│                            # (stack, decisoes, preferencias)
-│
-├── {agent-id}.md            # Memorias por agente
-│   ├── ## Decisoes Tecnicas
-│   ├── ## Contexto de Projeto
-│   ├── ## Preferencias do Utilizador
-│   └── ## Notas de Sessao
-│
-└── conversations/           # Historico de conversas (JSON)
-    └── {agent}_{timestamp}.json
+├── _project.md                    # Contexto global — injetado em todos os agentes
+├── {agent-id}.md                  # Memory bank legado (v1)
+├── conversations/                 # Checkpoints de conversas
+│   └── {agentId}_{chatId}.json
+└── .vault/
+    ├── pending/                   # Fila de extracao LLM
+    │   └── {agentId}.json
+    ├── extracted-sessions.json    # Registro de deduplicacao do script batch
+    └── {agentId}/                 # Vault estruturado por agente
+        ├── decisions.json
+        ├── lessons.json
+        ├── handoffs.json
+        ├── tasks.json
+        └── projects.json
 
 docs/
-└── chat-sessions.json       # Mapa agentId → chatId (Cursor CLI)
+└── chat-sessions.json             # Mapa agentId → chatId (Cursor CLI)
 ```
 
-**Fluxo de Persistencia:**
+**Fluxo de ciclo de vida de uma sessao:**
 
-1. **Chat Sessions**: `setChatId()` salva em `docs/chat-sessions.json` a cada nova sessao
-2. **Conversas**: Auto-save a cada 30s + `sendBeacon` ao fechar a pagina
-3. **Memory Bank**: Injetado no prompt inicial ao criar nova sessao do CLI
-4. **Restauracao**: Ao carregar a pagina, `/api/memory?action=conversations` restaura o historico
+```
+Sessao aberta
+    │
+    ├── [30s interval] POST /api/memory/checkpoint → salva snapshot
+    │
+    ├── [beforeunload] sendBeacon → POST /api/memory/checkpoint
+    │
+    └── [fechamento via ×] POST /api/memory/sleep
+            │
+            ├── Salva checkpoint final
+            ├── Cria .vault/pending/{agentId}.json
+            │
+            └── [assincrono] POST /api/memory/extract
+                    │
+                    ├── Spawna Cursor Agent CLI com transcript
+                    ├── LLM retorna JSON com categorias
+                    ├── appendEntry() para cada item extraido (tag #llm-extracted)
+                    └── Remove arquivo pending
+```
 
 ---
 
@@ -255,6 +309,20 @@ docs/
 - Dados de agentes/sprint mudam lentamente → polling e adequado
 - Respostas de chat precisam de real-time → SSE e necessario
 - Mudancas de sessao (party mode) notificam imediatamente via SSE
+
+### ADR-006: Extracao de Memorias via LLM (v2.1)
+
+**Contexto:** A extracao de memorias via keyword matching (v1) produzia resultados imprecisos e exigia manutencao manual de listas de palavras-chave.
+
+**Decisao:** Usar o Cursor Agent CLI para analisar o transcript de cada sessao e extrair JSON estruturado com categorias de memoria.
+
+**Razoes:**
+- LLM entende contexto e semantica — nao depende de keywords exatas
+- Formato JSON fixo garante parsing deterministico
+- Reutiliza a infraestrutura de CLI ja existente (sem dependencia nova)
+- Janela de veto de 10 minutos permite correcao humana de erros de extracao
+
+**Tradeoff:** Timeout de 30s para o CLI. Em falha de timeout, o arquivo pending e preservado para retry manual. Em falha de JSON invalido, o pending e removido para evitar loop infinito.
 
 ### ADR-005: Design System CSS puro (sem Tailwind)
 
@@ -313,6 +381,24 @@ interface ConversationMessage {
   text: string;
 }
 ```
+
+### VaultEntry (Memory System)
+
+```typescript
+type VaultCategory = "decisions" | "lessons" | "handoffs" | "tasks" | "projects";
+
+interface VaultEntry {
+  id: string;           // UUID gerado em appendEntry()
+  agentId: string;      // ID do agente dono da entrada
+  category: VaultCategory;
+  content: string;      // Texto da memoria (suporta Markdown e tags #palavra)
+  tags: string[];       // Extraidas automaticamente do content via regex /#(\w+)/g
+  createdAt: string;    // ISO timestamp
+  updatedAt: string;    // ISO timestamp
+}
+```
+
+**Tag especial `#llm-extracted`:** Embutida no `content` (nao em `tags` separado) para sobreviver a chamadas de `updateEntry()`. Usada pelo frontend para exibir o badge 🤖 e o botao de veto nos primeiros 10 minutos.
 
 ---
 
