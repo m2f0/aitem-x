@@ -1,17 +1,17 @@
 "use client";
 
 import { useRef, useEffect, useMemo } from "react";
-import type { Agent } from "@/lib/types";
 import type { SprintStatus } from "@/lib/types";
 import { PixelAvatar } from "./PixelAvatar";
 import { playSound } from "@/lib/sound";
+import { useFilterContext } from "./FilterContext";
 
 interface BottomBarProps {
-  agents: Agent[];
   sprint: SprintStatus | null;
 }
 
-export function BottomBar({ agents, sprint }: BottomBarProps) {
+export function BottomBar({ sprint }: BottomBarProps) {
+  const { filteredAgents: agents } = useFilterContext();
   const { done, total, percent, stories } = getSprintProgress(sprint);
   const prevDoneRef = useRef<number | null>(null);
 
