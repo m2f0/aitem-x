@@ -123,22 +123,22 @@ export function OfficeEnvironment({ onEgg }: OfficeEnvironmentProps) {
         </mesh>
 
         {/* === OFFICE FURNITURE (x -13..-2, z 0..12) === */}
-        {/* 4 workstations — mesa virada para o corredor, agente entre mesa e parede */}
-        <Model name="desk" type="furniture" position={[-12, 0, 2]} scale={SCALE} rotation={[0, Math.PI, 0]} onClick={() => onEgg?.("desk")} />
-        <Model name="computerScreen" type="furniture" position={[-12, 0.5, 2]} scale={SCALE * 0.8} rotation={[0, Math.PI, 0]} />
-        <Model name="chairDesk" type="furniture" position={[-12, 0, 1]} scale={SCALE} />
+        {/* 4 workstations — desk z=4, cadeira z=2.5, monitor virado para corredor */}
+        <Model name="desk" type="furniture" position={[-12, 0, 4]} scale={SCALE} rotation={[0, Math.PI, 0]} onClick={() => onEgg?.("desk")} />
+        <Model name="computerScreen" type="furniture" position={[-12, 0.5, 4]} scale={SCALE * 0.8} rotation={[0, Math.PI, 0]} />
+        <Model name="chairDesk" type="furniture" position={[-12, 0, 2.5]} scale={SCALE} />
 
-        <Model name="desk" type="furniture" position={[-9, 0, 2]} scale={SCALE} rotation={[0, Math.PI, 0]} onClick={() => onEgg?.("desk")} />
-        <Model name="computerScreen" type="furniture" position={[-9, 0.5, 2]} scale={SCALE * 0.8} rotation={[0, Math.PI, 0]} />
-        <Model name="chairDesk" type="furniture" position={[-9, 0, 1]} scale={SCALE} />
+        <Model name="desk" type="furniture" position={[-9, 0, 4]} scale={SCALE} rotation={[0, Math.PI, 0]} onClick={() => onEgg?.("desk")} />
+        <Model name="computerScreen" type="furniture" position={[-9, 0.5, 4]} scale={SCALE * 0.8} rotation={[0, Math.PI, 0]} />
+        <Model name="chairDesk" type="furniture" position={[-9, 0, 2.5]} scale={SCALE} />
 
-        <Model name="desk" type="furniture" position={[-6, 0, 2]} scale={SCALE} rotation={[0, Math.PI, 0]} onClick={() => onEgg?.("desk")} />
-        <Model name="computerScreen" type="furniture" position={[-6, 0.5, 2]} scale={SCALE * 0.8} rotation={[0, Math.PI, 0]} />
-        <Model name="chairDesk" type="furniture" position={[-6, 0, 1]} scale={SCALE} />
+        <Model name="desk" type="furniture" position={[-6, 0, 4]} scale={SCALE} rotation={[0, Math.PI, 0]} onClick={() => onEgg?.("desk")} />
+        <Model name="computerScreen" type="furniture" position={[-6, 0.5, 4]} scale={SCALE * 0.8} rotation={[0, Math.PI, 0]} />
+        <Model name="chairDesk" type="furniture" position={[-6, 0, 2.5]} scale={SCALE} />
 
-        <Model name="desk" type="furniture" position={[-3.5, 0, 2]} scale={SCALE} rotation={[0, Math.PI, 0]} onClick={() => onEgg?.("desk")} />
-        <Model name="computerScreen" type="furniture" position={[-3.5, 0.5, 2]} scale={SCALE * 0.8} rotation={[0, Math.PI, 0]} />
-        <Model name="chairDesk" type="furniture" position={[-3.5, 0, 1]} scale={SCALE} />
+        <Model name="desk" type="furniture" position={[-3.5, 0, 4]} scale={SCALE} rotation={[0, Math.PI, 0]} onClick={() => onEgg?.("desk")} />
+        <Model name="computerScreen" type="furniture" position={[-3.5, 0.5, 4]} scale={SCALE * 0.8} rotation={[0, Math.PI, 0]} />
+        <Model name="chairDesk" type="furniture" position={[-3.5, 0, 2.5]} scale={SCALE} />
 
         {/* Server rack */}
         <Model name="cabinetTelevision" type="furniture" position={[-12.5, 0, 1.5]} scale={SCALE} rotation={[0, Math.PI / 2, 0]} onClick={() => onEgg?.("server")} />
