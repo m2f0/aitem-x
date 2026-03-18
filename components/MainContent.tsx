@@ -754,7 +754,6 @@ export function MainContent() {
           agents={filteredAgents}
           selectedIds={selectedIds}
           thinkingIds={thinkingIds}
-          arrivingIds={arrivingIds}
           onAgentClick3D={handleAgentClick3D}
           onEgg={triggerEgg}
           session={session}

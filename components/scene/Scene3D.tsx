@@ -46,7 +46,6 @@ interface Scene3DProps {
   agents?: Agent[];
   selectedIds?: Set<string>;
   thinkingIds?: Set<string>;
-  arrivingIds?: Set<string>;
   onAgentClick3D?: (agent: Agent, clientX: number, clientY: number, ctrlKey: boolean) => void;
   onEgg?: (eggId: string) => void;
   session?: { activeWorkflow: string | null; workflowLabel: string } | null;
@@ -58,7 +57,6 @@ export function Scene3D({
   agents = [],
   selectedIds = new Set(),
   thinkingIds = new Set(),
-  arrivingIds = new Set(),
   onAgentClick3D,
   onEgg,
   session,
