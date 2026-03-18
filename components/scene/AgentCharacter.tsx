@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useEffect } from "react";
+import { useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
+import { Html } from "@react-three/drei";
 import type { Group } from "three";
 import * as THREE from "three";
 import { Model } from "./ModelLoader";
@@ -10,14 +11,40 @@ import type { Agent } from "@/lib/types";
 const CHARACTER_VARIANTS = ["character-a", "character-b", "character-c", "character-d", "character-e"];
 const LERP_SPEED = 2;
 
-function getCharacterVariant(agentId: string): string {
+// Posições X/Z base das partículas ao redor da cabeça
+const PARTICLE_OFFSETS: [number, number][] = [
+  [-0.2, 0.1],
+  [0.2, -0.1],
+  [0.0, 0.2],
+  [-0.15, -0.2],
+  [0.25, 0.15],
+];
+
+function getCharacterHash(agentId: string): number {
   let hash = 0;
   for (let i = 0; i < agentId.length; i++) {
     hash = (hash << 5) - hash + agentId.charCodeAt(i);
     hash |= 0;
   }
-  const idx = Math.abs(hash) % CHARACTER_VARIANTS.length;
-  return CHARACTER_VARIANTS[idx];
+  return Math.abs(hash);
+}
+
+function getCharacterVariant(agentId: string): string {
+  return CHARACTER_VARIANTS[getCharacterHash(agentId) % CHARACTER_VARIANTS.length];
+}
+
+function getPhaseOffset(agentId: string): number {
+  // Converte hash para float em [0, 2π]
+  return (getCharacterHash(agentId) % 628) / 100;
+}
+
+function getStatusColor(status: string): string {
+  switch (status) {
+    case "working": return "#f39c12";
+    case "idle": return "#00c878";
+    case "in-meeting": return "#3498db";
+    default: return "#444444";
+  }
 }
 
 interface AgentCharacterProps {
@@ -27,48 +54,138 @@ interface AgentCharacterProps {
   isThinking?: boolean;
   isArriving?: boolean;
   onClick?: (agent: Agent, clientX: number, clientY: number, ctrlKey: boolean) => void;
+  onFocusRequest?: (pos: THREE.Vector3) => void;
 }
 
-export function AgentCharacter({ agent, position, isSelected, isThinking, isArriving, onClick }: AgentCharacterProps) {
+export function AgentCharacter({
+  agent,
+  position,
+  isSelected,
+  isThinking,
+  isArriving,
+  onClick,
+  onFocusRequest,
+}: AgentCharacterProps) {
   const groupRef = useRef<Group>(null);
+  const scaleRef = useRef<Group>(null);
+  const [isHovered, setIsHovered] = useState(false);
+
   const variant = getCharacterVariant(agent.id);
+  const phaseOffset = getPhaseOffset(agent.id);
   const currentPos = useRef(new THREE.Vector3(...position));
   const targetPos = useRef(new THREE.Vector3(...position));
+  const particleYs = useRef(PARTICLE_OFFSETS.map((_, i) => 0.8 + i * 0.07));
 
-  useEffect(() => {
-    targetPos.current.set(...position);
-  }, [position[0], position[1], position[2]]);
-
-  useFrame((_, delta) => {
+  useFrame(({ camera, clock }, delta) => {
     if (!groupRef.current) return;
+
+    // Lerp de posição — usa o delta passado pelo useFrame (nunca clock.getDelta())
+    targetPos.current.set(...position);
     currentPos.current.lerp(targetPos.current, Math.min(1, delta * LERP_SPEED));
     groupRef.current.position.copy(currentPos.current);
+
+    // Billboard: sempre de frente para a câmera (rotação Y)
+    groupRef.current.rotation.y = Math.atan2(
+      camera.position.x - groupRef.current.position.x,
+      camera.position.z - groupRef.current.position.z
+    );
+
+    const t = clock.elapsedTime;
+
     if (isThinking) {
-      groupRef.current.rotation.y += delta * 0.5;
-    } else if (!isArriving) {
-      groupRef.current.rotation.y *= 0.95;
+      // Float: sobe e desce + leve balanço
+      groupRef.current.position.y = currentPos.current.y + Math.sin(t * 2.0) * 0.15;
+      groupRef.current.rotation.x = Math.sin(t * 1.5) * 0.05;
+
+      // Partículas: subir e resetar (usa delta para frame-rate independent)
+      particleYs.current = particleYs.current.map((y, i) => {
+        const next = y + delta * (0.3 + i * 0.08);
+        return next > 1.8 ? 0.8 + i * 0.07 : next;
+      });
+    } else {
+      groupRef.current.rotation.x = 0;
+
+      // Idle pulse
+      if (scaleRef.current && agent.status !== "offline") {
+        scaleRef.current.scale.y = 1 + Math.sin(t * 0.8 + phaseOffset) * 0.015;
+      }
     }
   });
 
-  const handlePointerDown = (e: { stopPropagation: () => void; clientX: number; clientY: number; ctrlKey: boolean }) => {
+  const handlePointerDown = (e: {
+    stopPropagation: () => void;
+    clientX: number;
+    clientY: number;
+    ctrlKey: boolean;
+  }) => {
     e.stopPropagation();
     onClick?.(agent, e.clientX, e.clientY, e.ctrlKey);
+    if (groupRef.current) {
+      onFocusRequest?.(groupRef.current.position.clone());
+    }
   };
 
+  const statusColor = getStatusColor(agent.status);
+
   return (
-    <group ref={groupRef} onPointerDown={onClick ? handlePointerDown : undefined}>
-      <Model
-        name={variant}
-        type="character"
-        position={[0, 0, 0]}
-        scale={0.8}
-        rotation={[0, 0, 0]}
-      />
-      {(isSelected || isThinking) && (
-        <mesh position={[0, 1.2, 0]}>
-          <sphereGeometry args={[0.15, 8, 8]} />
-          <meshBasicMaterial color={isThinking ? "#f39c12" : "#00ff88"} transparent opacity={0.8} />
+    <group
+      ref={groupRef}
+      onPointerDown={onClick ? handlePointerDown : undefined}
+      onPointerOver={(e) => { e.stopPropagation(); setIsHovered(true); }}
+      onPointerOut={() => setIsHovered(false)}
+    >
+      {/* Status ring no chão */}
+      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.45, 0.45, 0.04, 16]} />
+        <meshStandardMaterial color={statusColor} roughness={0.4} metalness={0.3} emissive={statusColor} emissiveIntensity={0.2} />
+      </mesh>
+
+      {/* Modelo do personagem */}
+      <group ref={scaleRef}>
+        <Model
+          name={variant}
+          type="character"
+          position={[0, 0, 0]}
+          scale={0.8}
+          rotation={[0, 0, 0]}
+        />
+      </group>
+
+      {/* Indicador de seleção */}
+      {isSelected && !isThinking && (
+        <mesh position={[0, 1.4, 0]}>
+          <sphereGeometry args={[0.12, 8, 8]} />
+          <meshBasicMaterial color="#00ff88" transparent opacity={0.9} />
         </mesh>
+      )}
+
+      {/* Partículas (thinking) */}
+      {isThinking && PARTICLE_OFFSETS.map((offset, i) => (
+        <mesh key={i} position={[offset[0], particleYs.current[i], offset[1]]}>
+          <sphereGeometry args={[0.04, 6, 6]} />
+          <meshBasicMaterial color="#f39c12" transparent opacity={0.85} />
+        </mesh>
+      ))}
+
+      {/* Hover label */}
+      {isHovered && (
+        <Html center distanceFactor={8} position={[0, 1.8, 0]}>
+          <div
+            style={{
+              background: "rgba(0,0,0,0.72)",
+              color: "#eee",
+              fontFamily: "monospace",
+              fontSize: "11px",
+              padding: "3px 8px",
+              borderRadius: "4px",
+              whiteSpace: "nowrap",
+              pointerEvents: "none",
+              userSelect: "none",
+            }}
+          >
+            {agent.name} · {agent.status}
+          </div>
+        </Html>
       )}
     </group>
   );
