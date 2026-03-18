@@ -28,7 +28,7 @@ function validateAgentId(id: unknown): id is string {
 
 function validateModelId(id: unknown): boolean {
   if (id === undefined || id === null || id === "") return true; // optional
-  return typeof id === "string" && VALID_MODEL_IDS.has(id);
+  return typeof id === "string" && (VALID_MODEL_IDS as Set<string>).has(id);
 }
 
 function resolveCursorAgent(): { node: string; index: string } {
