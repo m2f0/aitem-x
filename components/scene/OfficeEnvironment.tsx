@@ -1,85 +1,169 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { Suspense } from "react";
 import { Model } from "./ModelLoader";
+import * as THREE from "three";
 
 const SCALE = 2;
-const WALL_COLOR = "#4a4a5a";
-const WALL_MAT = <meshStandardMaterial color={WALL_COLOR} roughness={0.8} metalness={0.1} />;
+
+function makeTileTex(base: string, line: string, tiles = 8): THREE.CanvasTexture {
+  const S = 512;
+  const c = document.createElement("canvas");
+  c.width = S; c.height = S;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, S, S);
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 1.5;
+  const step = S / tiles;
+  for (let i = 0; i <= tiles; i++) {
+    const p = Math.round(i * step);
+    ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, S); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(S, p); ctx.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(5, 5);
+  return t;
+}
+
+function makeWallTex(base: string, panel: string): THREE.CanvasTexture {
+  const S = 512;
+  const c = document.createElement("canvas");
+  c.width = S; c.height = S;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, S, S);
+  ctx.strokeStyle = panel;
+  ctx.lineWidth = 2;
+  const cols = 6;
+  for (let i = 1; i < cols; i++) {
+    const x = (i / cols) * S;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, S); ctx.stroke();
+  }
+  const rows = 4;
+  for (let i = 1; i < rows; i++) {
+    const y = (i / rows) * S;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(S, y); ctx.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 1);
+  return t;
+}
 
 interface OfficeEnvironmentProps {
   onEgg?: (eggId: string) => void;
 }
 
 export function OfficeEnvironment({ onEgg }: OfficeEnvironmentProps) {
+  const [tex, setTex] = useState<Record<string, THREE.CanvasTexture>>({});
+
+  useEffect(() => {
+    setTex({
+      office:  makeTileTex("#2a3a2e", "#5a8a5e"),
+      conf:    makeTileTex("#2a2a4a", "#5a5a8a"),
+      kitchen: makeTileTex("#3a2a2a", "#7a4a4a"),
+      base:    makeTileTex("#1e1e2e", "#3a3a4e"),
+      wall:    makeWallTex("#4a4a5e", "#2a2a3e"),
+    });
+  }, []);
+
+  const wallMat = (color: string) => (
+    <meshStandardMaterial color={tex.wall ? "#ffffff" : color} map={tex.wall} roughness={0.8} metalness={0.1} />
+  );
+
   return (
     <Suspense fallback={null}>
       <group>
-        {/* Piso base */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
-          <planeGeometry args={[30, 30]} />
-          <meshStandardMaterial color="#3a3a4a" roughness={1} />
+        {/* === PISOS === */}
+        {/* Base */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 6]} receiveShadow>
+          <planeGeometry args={[50, 24]} />
+          <meshStandardMaterial color={tex.base ? "#ffffff" : "#1e1e2e"} map={tex.base} roughness={1} />
         </mesh>
 
-        {/* Piso Office (esquerda) */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-3, -0.005, 3]} receiveShadow>
-          <planeGeometry args={[8, 8]} />
-          <meshStandardMaterial color="#2a3a2e" roughness={1} />
+        {/* Office (x -13..-2, z 0..12) */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-7.5, -0.005, 6]} receiveShadow>
+          <planeGeometry args={[11, 12]} />
+          <meshStandardMaterial color={tex.office ? "#ffffff" : "#2a3a2e"} map={tex.office} roughness={1} />
         </mesh>
 
-        {/* Piso Conference (centro) */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.005, 5]} receiveShadow>
-          <planeGeometry args={[6, 6]} />
-          <meshStandardMaterial color="#2a2a4a" roughness={1} />
+        {/* Conference (x -2..5, z 0..12) */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.5, -0.005, 6]} receiveShadow>
+          <planeGeometry args={[7, 12]} />
+          <meshStandardMaterial color={tex.conf ? "#ffffff" : "#2a2a4a"} map={tex.conf} roughness={1} />
         </mesh>
 
-        {/* Piso Kitchen (direita) */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[4.5, -0.005, 3]} receiveShadow>
-          <planeGeometry args={[7, 7]} />
-          <meshStandardMaterial color="#3a2a2a" roughness={1} />
+        {/* Kitchen (x 5..13, z 0..12) */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[9, -0.005, 6]} receiveShadow>
+          <planeGeometry args={[8, 12]} />
+          <meshStandardMaterial color={tex.kitchen ? "#ffffff" : "#3a2a2a"} map={tex.kitchen} roughness={1} />
         </mesh>
 
-        {/* Half-wall Office|Conference (x = -1.2) — 2 segmentos com vão de porta z=3.5..5.0 */}
-        <mesh position={[-1.2, 0.6, 2.5]} receiveShadow castShadow>
-          <boxGeometry args={[0.15, 1.2, 1.5]} />
-          {WALL_MAT}
+        {/* === HALF-WALLS — Office|Conference (x=-2), door gap z=5..7 === */}
+        <mesh position={[-2, 0.75, 2.5]} castShadow receiveShadow>
+          <boxGeometry args={[0.2, 1.5, 5]} />
+          {wallMat("#4a4a5e")}
         </mesh>
-        <mesh position={[-1.2, 0.6, 5.25]} receiveShadow castShadow>
-          <boxGeometry args={[0.15, 1.2, 1.5]} />
-          {WALL_MAT}
-        </mesh>
-
-        {/* Half-wall Conference|Kitchen (x = 2.5) — 2 segmentos com vão de porta z=3.5..5.0 */}
-        <mesh position={[2.5, 0.6, 2.5]} receiveShadow castShadow>
-          <boxGeometry args={[0.15, 1.2, 1.5]} />
-          {WALL_MAT}
-        </mesh>
-        <mesh position={[2.5, 0.6, 5.25]} receiveShadow castShadow>
-          <boxGeometry args={[0.15, 1.2, 1.5]} />
-          {WALL_MAT}
+        <mesh position={[-2, 0.75, 9.5]} castShadow receiveShadow>
+          <boxGeometry args={[0.2, 1.5, 5]} />
+          {wallMat("#4a4a5e")}
         </mesh>
 
-        {/* Conference Room */}
-        <Model name="tableRound" type="furniture" position={[0, 0, 5]} scale={SCALE} />
-        <Model name="chairRounded" type="furniture" position={[-1.2, 0, 5]} scale={SCALE} rotation={[0, Math.PI / 2, 0]} />
-        <Model name="chairRounded" type="furniture" position={[1.2, 0, 5]} scale={SCALE} rotation={[0, -Math.PI / 2, 0]} />
+        {/* Conference|Kitchen (x=5), door gap z=5..7 */}
+        <mesh position={[5, 0.75, 2.5]} castShadow receiveShadow>
+          <boxGeometry args={[0.2, 1.5, 5]} />
+          {wallMat("#4a4a5e")}
+        </mesh>
+        <mesh position={[5, 0.75, 9.5]} castShadow receiveShadow>
+          <boxGeometry args={[0.2, 1.5, 5]} />
+          {wallMat("#4a4a5e")}
+        </mesh>
 
-        {/* Office — desks, monitors, server */}
-        <Model name="desk" type="furniture" position={[-4, 0, 2]} scale={SCALE} onClick={() => onEgg?.("desk")} />
-        <Model name="desk" type="furniture" position={[-2, 0, 2]} scale={SCALE} onClick={() => onEgg?.("desk")} />
-        <Model name="desk" type="furniture" position={[0, 0, 2]} scale={SCALE} onClick={() => onEgg?.("desk")} />
-        <Model name="computerScreen" type="furniture" position={[-4, 0.5, 2]} scale={SCALE * 0.8} onClick={() => onEgg?.("monitor")} />
-        <Model name="computerScreen" type="furniture" position={[-2, 0.5, 2]} scale={SCALE * 0.8} onClick={() => onEgg?.("monitor")} />
-        <Model name="computerScreen" type="furniture" position={[0, 0.5, 2]} scale={SCALE * 0.8} onClick={() => onEgg?.("monitor")} />
-        <Model name="chairDesk" type="furniture" position={[-3, 0, 2.5]} scale={SCALE} rotation={[0, Math.PI, 0]} />
-        <Model name="cabinetTelevision" type="furniture" position={[-5, 0, 2]} scale={SCALE} rotation={[0, Math.PI / 2, 0]} onClick={() => onEgg?.("server")} />
+        {/* === OFFICE FURNITURE (x -13..-2, z 0..12) === */}
+        {/* 4 workstations — row z≈2 */}
+        <Model name="desk" type="furniture" position={[-12, 0, 2]} scale={SCALE} onClick={() => onEgg?.("desk")} />
+        <Model name="computerScreen" type="furniture" position={[-12, 0.5, 2]} scale={SCALE * 0.8} />
+        <Model name="chairDesk" type="furniture" position={[-12, 0, 3.5]} scale={SCALE} rotation={[0, Math.PI, 0]} />
 
-        {/* Kitchen */}
-        <Model name="kitchenFridge" type="furniture" position={[5, 0, 2]} scale={SCALE} rotation={[0, -Math.PI / 2, 0]} onClick={() => onEgg?.("fridge")} />
-        <Model name="kitchenCoffeeMachine" type="furniture" position={[4, 0.5, 2]} scale={SCALE * 0.6} onClick={() => onEgg?.("coffee")} />
-        <Model name="kitchenBar" type="furniture" position={[3, 0, 2]} scale={SCALE} rotation={[0, Math.PI / 2, 0]} onClick={() => onEgg?.("counter")} />
-        <Model name="tableCoffee" type="furniture" position={[4, 0, 3]} scale={SCALE * 0.8} />
-        <Model name="loungeChair" type="furniture" position={[5, 0, 3.5]} scale={SCALE} rotation={[0, -Math.PI / 2, 0]} />
+        <Model name="desk" type="furniture" position={[-9, 0, 2]} scale={SCALE} onClick={() => onEgg?.("desk")} />
+        <Model name="computerScreen" type="furniture" position={[-9, 0.5, 2]} scale={SCALE * 0.8} />
+        <Model name="chairDesk" type="furniture" position={[-9, 0, 3.5]} scale={SCALE} rotation={[0, Math.PI, 0]} />
+
+        <Model name="desk" type="furniture" position={[-6, 0, 2]} scale={SCALE} onClick={() => onEgg?.("desk")} />
+        <Model name="computerScreen" type="furniture" position={[-6, 0.5, 2]} scale={SCALE * 0.8} />
+        <Model name="chairDesk" type="furniture" position={[-6, 0, 3.5]} scale={SCALE} rotation={[0, Math.PI, 0]} />
+
+        <Model name="desk" type="furniture" position={[-3.5, 0, 2]} scale={SCALE} onClick={() => onEgg?.("desk")} />
+        <Model name="computerScreen" type="furniture" position={[-3.5, 0.5, 2]} scale={SCALE * 0.8} />
+        <Model name="chairDesk" type="furniture" position={[-3.5, 0, 3.5]} scale={SCALE} rotation={[0, Math.PI, 0]} />
+
+        {/* Server rack */}
+        <Model name="cabinetTelevision" type="furniture" position={[-12.5, 0, 1.5]} scale={SCALE} rotation={[0, Math.PI / 2, 0]} onClick={() => onEgg?.("server")} />
+
+        {/* Office lounge — back area z≈9 */}
+        <Model name="tableCoffee" type="furniture" position={[-8.5, 0, 9]} scale={SCALE * 0.9} />
+        <Model name="loungeChair" type="furniture" position={[-11, 0, 9.5]} scale={SCALE} rotation={[0, Math.PI / 3, 0]} />
+        <Model name="loungeChair" type="furniture" position={[-6.5, 0, 9.5]} scale={SCALE} rotation={[0, -Math.PI / 3, 0]} />
+
+        {/* === CONFERENCE FURNITURE (x -2..5, z 0..12) === */}
+        <Model name="tableRound" type="furniture" position={[1.5, 0, 6]} scale={SCALE} />
+        <Model name="chairRounded" type="furniture" position={[0.1, 0, 6]} scale={SCALE} rotation={[0, Math.PI / 2, 0]} />
+        <Model name="chairRounded" type="furniture" position={[2.9, 0, 6]} scale={SCALE} rotation={[0, -Math.PI / 2, 0]} />
+        <Model name="chairRounded" type="furniture" position={[1.5, 0, 4.6]} scale={SCALE} rotation={[0, Math.PI, 0]} />
+        <Model name="chairRounded" type="furniture" position={[1.5, 0, 7.4]} scale={SCALE} />
+        <Model name="cabinetTelevision" type="furniture" position={[4, 0, 2]} scale={SCALE} rotation={[0, -Math.PI / 2, 0]} onClick={() => onEgg?.("tv")} />
+
+        {/* === KITCHEN FURNITURE (x 5..13, z 0..12) === */}
+        <Model name="kitchenBar" type="furniture" position={[7.5, 0, 2]} scale={SCALE} onClick={() => onEgg?.("counter")} />
+        <Model name="kitchenBar" type="furniture" position={[10, 0, 2]} scale={SCALE} />
+        <Model name="kitchenCoffeeMachine" type="furniture" position={[8.5, 0.5, 2]} scale={SCALE * 0.6} onClick={() => onEgg?.("coffee")} />
+        <Model name="kitchenFridge" type="furniture" position={[12.5, 0, 2]} scale={SCALE} rotation={[0, -Math.PI / 2, 0]} onClick={() => onEgg?.("fridge")} />
+        <Model name="tableCoffee" type="furniture" position={[9, 0, 8]} scale={SCALE * 0.9} />
+        <Model name="loungeChair" type="furniture" position={[7, 0, 8.5]} scale={SCALE} rotation={[0, Math.PI / 4, 0]} />
+        <Model name="loungeChair" type="furniture" position={[11, 0, 8.5]} scale={SCALE} rotation={[0, -Math.PI / 4, 0]} />
       </group>
     </Suspense>
   );

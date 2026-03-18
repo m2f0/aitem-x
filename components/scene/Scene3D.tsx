@@ -11,9 +11,19 @@ import { DayNightLight } from "./DayNightLight";
 import type { Agent } from "@/lib/types";
 
 const SPAWN_POSITIONS: Record<string, [number, number, number][]> = {
-  conference: [[0, 0, 5], [-0.8, 0, 5.5], [0.8, 0, 5.5], [0, 0, 6]],
-  office: [[-4, 0, 2.5], [-2, 0, 2.5], [0, 0, 2.5], [-3, 0, 3]],
-  kitchen: [[4, 0, 2.5], [5, 0, 3], [3.5, 0, 3.5]],
+  conference: [
+    [1.5, 0, 3],   [-0.5, 0, 5.5], [1.5, 0, 5.5], [3.5, 0, 5.5],
+    [0.5, 0, 8.5], [2.5, 0, 8.5],
+  ],
+  office: [
+    [-12, 0, 3.5], [-9, 0, 3.5], [-6, 0, 3.5], [-3.5, 0, 3.5],
+    [-11, 0, 7],   [-8, 0, 7],   [-5, 0, 7],
+    [-11, 0, 10],  [-8, 0, 10],  [-5, 0, 10],
+  ],
+  kitchen: [
+    [7, 0, 3.5], [10, 0, 3.5], [12, 0, 4],
+    [7.5, 0, 7], [10, 0, 7],   [12, 0, 8],
+  ],
 };
 
 function getAgentPosition(location: string, index: number): [number, number, number] {
@@ -98,7 +108,7 @@ export function Scene3D({
         </div>
       )}
       <Canvas
-        camera={{ position: [8, 6, 8], fov: 50 }}
+        camera={{ position: [22, 16, 22], fov: 55 }}
         shadows={{ type: THREE.PCFShadowMap }}
         gl={{ antialias: true, alpha: false }}
       >
@@ -123,10 +133,11 @@ export function Scene3D({
         </Suspense>
         <OrbitControls
           ref={controlsRef}
+          target={[0, 0, 6]}
           enablePan
           enableZoom
           minDistance={5}
-          maxDistance={25}
+          maxDistance={50}
           maxPolarAngle={Math.PI / 2 - 0.1}
           onStart={() => { focusTargetRef.current = null; }}
         />
