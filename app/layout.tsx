@@ -5,8 +5,8 @@ import "./globals.css";
 const vt323 = VT323({ weight: "400", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "AITeam Team Overview",
-  description: "Painel visual em estilo pixel art para acompanhar agentes BMAD",
+  title: "AITEAM-X",
+  description: "AITEAM-X — Painel visual de agentes de IA",
 };
 
 export default function RootLayout({
