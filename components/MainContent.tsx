@@ -1,11 +1,18 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect } from "react";
+import dynamic from "next/dynamic";
 import type { Agent } from "@/lib/types";
 import { ConferenceRoom } from "./rooms/ConferenceRoom";
 import { Kitchen } from "./rooms/Kitchen";
 import { JarvisOffice } from "./rooms/JarvisOffice";
 import { WorkspaceGrid } from "./WorkspaceGrid";
+import { ViewToggle } from "./ViewToggle";
+
+const Scene3D = dynamic(() => import("./scene/Scene3D").then((m) => ({ default: m.Scene3D })), {
+  ssr: false,
+  loading: () => <div className="scene-3d-loading">LOADING 3D...</div>,
+});
 import { CommandPopup } from "./CommandPopup";
 import { SpeechBubbleOverlay } from "./SpeechBubbleOverlay";
 import { EventToast, type ToastEvent } from "./EventToast";
@@ -130,12 +137,16 @@ async function streamCommandToAgent(
 }
 
 export function MainContent() {
-  const { agents, loading } = useDashboardContext();
+  const { agents, loading, session, clearWorkflow } = useDashboardContext();
   const { filteredAgents } = useFilterContext();
   const workspaceAgents = filteredAgents.filter((a) => a.location === "workspace");
   const triggerEgg = useEggTrigger();
   const { modelId } = useModelSelection();
 
+  const [viewMode, setViewMode] = useState<"2d" | "3d">(() => {
+    if (typeof window === "undefined") return "2d";
+    return (localStorage.getItem("aiteam-view-mode") as "2d" | "3d") || "2d";
+  });
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [popupAnchor, setPopupAnchor] = useState<DOMRect | null>(null);
   const [popupZIndex, setPopupZIndex] = useState(0);
@@ -160,6 +171,15 @@ export function MainContent() {
   const [questLogOpen, setQuestLogOpen] = useState(false);
   const prevLocationsRef = useRef<Map<string, Location>>(new Map());
   const transitionIdRef = useRef(0);
+
+  useEffect(() => {
+    localStorage.setItem("aiteam-view-mode", viewMode);
+  }, [viewMode]);
+
+  const handleViewToggle = useCallback(() => {
+    setViewMode((prev) => (prev === "2d" ? "3d" : "2d"));
+    playSound("click");
+  }, []);
 
   const addToast = useCallback((text: string, type: ToastEvent["type"] = "info", agentId?: string) => {
     const id = `toast-${++toastIdRef.current}`;
@@ -408,8 +428,8 @@ export function MainContent() {
       playSound("click");
       const rect = element.getBoundingClientRect();
 
-      const openPopup = (rect: DOMRect) => {
-        setPopupAnchor(rect);
+      const openPopup = (r: DOMRect) => {
+        setPopupAnchor(r);
         setPopupZIndex(1000 + (++responseCounter));
       };
 
@@ -443,6 +463,15 @@ export function MainContent() {
       }
     },
     [selectedIds, agentResponses, bringToFront, reopenBubble, openEmptyBubble]
+  );
+
+  const handleAgentClick3D = useCallback(
+    (agent: Agent, clientX: number, clientY: number, ctrlKey: boolean) => {
+      const rect = new DOMRect(clientX - 50, clientY - 20, 100, 40);
+      const syntheticEvent = { ctrlKey, metaKey: false } as React.MouseEvent;
+      handleAgentClick(agent, { getBoundingClientRect: () => rect } as unknown as HTMLElement, syntheticEvent);
+    },
+    [handleAgentClick]
   );
 
   const handleClosePopup = useCallback(() => {
@@ -686,34 +715,52 @@ export function MainContent() {
 
   return (
     <div className="main-content" ref={containerRef}>
-      <ConferenceRoom
-        agents={filteredAgents}
-        selectedIds={selectedIds}
-        thinkingIds={thinkingIds}
-        arrivingIds={arrivingIds}
-        agentStats={agentStats}
-        onAgentClick={handleAgentClick}
-      />
-      <div className="rooms-row">
-        <JarvisOffice
-          agents={filteredAgents}
-          selectedIds={selectedIds}
-          thinkingIds={thinkingIds}
-          arrivingIds={arrivingIds}
-          agentStats={agentStats}
-          onAgentClick={handleAgentClick}
-          onEgg={triggerEgg}
-        />
-        <Kitchen
-          agents={filteredAgents}
-          selectedIds={selectedIds}
-          thinkingIds={thinkingIds}
-          arrivingIds={arrivingIds}
-          agentStats={agentStats}
-          onAgentClick={handleAgentClick}
-          onEgg={triggerEgg}
-        />
+      <div className="main-content__view-header">
+        <ViewToggle viewMode={viewMode} onToggle={handleViewToggle} />
       </div>
+      {viewMode === "2d" ? (
+        <>
+          <ConferenceRoom
+            agents={filteredAgents}
+            selectedIds={selectedIds}
+            thinkingIds={thinkingIds}
+            arrivingIds={arrivingIds}
+            agentStats={agentStats}
+            onAgentClick={handleAgentClick}
+          />
+          <div className="rooms-row">
+            <JarvisOffice
+              agents={filteredAgents}
+              selectedIds={selectedIds}
+              thinkingIds={thinkingIds}
+              arrivingIds={arrivingIds}
+              agentStats={agentStats}
+              onAgentClick={handleAgentClick}
+              onEgg={triggerEgg}
+            />
+            <Kitchen
+              agents={filteredAgents}
+              selectedIds={selectedIds}
+              thinkingIds={thinkingIds}
+              arrivingIds={arrivingIds}
+              agentStats={agentStats}
+              onAgentClick={handleAgentClick}
+              onEgg={triggerEgg}
+            />
+          </div>
+        </>
+      ) : (
+        <Scene3D
+          agents={filteredAgents}
+          selectedIds={selectedIds}
+          thinkingIds={thinkingIds}
+          arrivingIds={arrivingIds}
+          onAgentClick3D={handleAgentClick3D}
+          onEgg={triggerEgg}
+          session={session}
+          clearWorkflow={clearWorkflow}
+        />
+      )}
       <WorkspaceGrid
         agents={workspaceAgents}
         selectedIds={selectedIds}
