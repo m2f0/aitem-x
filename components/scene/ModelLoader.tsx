@@ -20,6 +20,12 @@ function getBasePath(modelType: "furniture" | "building" | "character") {
 
 const TEX_CACHE = new Map<string, THREE.CanvasTexture>();
 
+// Chamado quando o Canvas desmonta — garante que no próximo mount as texturas
+// sejam recriadas para o novo WebGL context (o contexto antigo foi destruído)
+export function clearTextureCache() {
+  TEX_CACHE.clear();
+}
+
 function getTexture(name: string, create: () => THREE.CanvasTexture): THREE.CanvasTexture | null {
   if (typeof document === "undefined") return null;
   if (!TEX_CACHE.has(name)) TEX_CACHE.set(name, create());

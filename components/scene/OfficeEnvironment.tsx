@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Suspense } from "react";
-import { Model } from "./ModelLoader";
+import { Model, clearTextureCache } from "./ModelLoader";
 import * as THREE from "three";
 
 const SCALE = 2;
@@ -61,14 +61,20 @@ export function OfficeEnvironment({ onEgg }: OfficeEnvironmentProps) {
   const [tex, setTex] = useState<Record<string, THREE.CanvasTexture>>({});
 
   useEffect(() => {
-    setTex({
-      office:  makeTileTex("#2a3a2e", "#5a8a5e"),
-      conf:    makeTileTex("#2a2a4a", "#5a5a8a"),
-      kitchen: makeTileTex("#3a2a2a", "#7a4a4a"),
-      base:    makeTileTex("#1e1e2e", "#3a3a4e"),
-      wall:     makeWallTex("#ddd8cc", "#b8b0a0"),
+    const textures = {
+      office:    makeTileTex("#2a3a2e", "#5a8a5e"),
+      conf:      makeTileTex("#2a2a4a", "#5a5a8a"),
+      kitchen:   makeTileTex("#3a2a2a", "#7a4a4a"),
+      base:      makeTileTex("#1e1e2e", "#3a3a4e"),
+      wall:      makeWallTex("#ddd8cc", "#b8b0a0"),
       workspace: makeTileTex("#252535", "#3a3a50"),
-    });
+    };
+    Object.values(textures).forEach(t => { t.needsUpdate = true; });
+    setTex(textures);
+    return () => {
+      // Clear stale ModelLoader texture cache so next Canvas mount gets fresh textures
+      clearTextureCache();
+    };
   }, []);
 
   const wallMat = (_color: string) => (
