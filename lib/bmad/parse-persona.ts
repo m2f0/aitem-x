@@ -12,6 +12,11 @@ function getAgentMap(): Map<string, DiscoveredAgent> {
   return _agentMapCache;
 }
 
+/** Exposed for testing and config reloads — clears module cache. */
+export function _resetAgentMapCache(): void {
+  _agentMapCache = null;
+}
+
 export interface AgentPersona {
   agentId: string;
   name: string;
