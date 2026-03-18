@@ -1,9 +1,9 @@
 {
   "bmadRoot": "./",
   "locations": {
-    "core": "office",
-    "bmm": "conference",
-    "bmgd": "workspace",
+    "core": "conference",
+    "bmm": "office",
+    "bmgd": "kitchen",
     "bmb": "workspace"
   },
   "projectName": "",
