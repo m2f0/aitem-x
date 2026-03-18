@@ -15,6 +15,7 @@ const Scene3D = dynamic(() => import("./scene/Scene3D").then((m) => ({ default: 
 });
 import { CommandPopup } from "./CommandPopup";
 import { ChatDrawer } from "./ChatDrawer";
+import { Sidebar } from "./Sidebar";
 import { SpeechBubbleOverlay } from "./SpeechBubbleOverlay";
 import { EventToast, type ToastEvent } from "./EventToast";
 import { RoomTransition, type TransitionEvent } from "./RoomTransition";
@@ -714,6 +715,12 @@ export function MainContent() {
 
   return (
     <div className="main-content" ref={containerRef}>
+      <Sidebar
+        agents={agents}
+        selectedAgentId={drawerAgentId}
+        onSelectAgent={(agent) => setDrawerAgentId(agent.id)}
+      />
+      <div className="main-content__view">
       <div className="main-content__view-header">
         <ViewToggle viewMode={viewMode} onToggle={handleViewToggle} />
       </div>
@@ -767,6 +774,7 @@ export function MainContent() {
         agentStats={agentStats}
         onAgentClick={handleAgentClick}
       />
+      </div>{/* end main-content__view */}
       {popupAnchor && selectedAgents.length > 0 && containerRect && (
         <CommandPopup
           agents={selectedAgents}
