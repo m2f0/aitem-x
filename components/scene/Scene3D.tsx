@@ -1,8 +1,10 @@
 "use client";
 
-import { Suspense } from "react";
-import { Canvas } from "@react-three/fiber";
+import { Suspense, useRef } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import * as THREE from "three";
 import { OfficeEnvironment } from "./OfficeEnvironment";
 import { AgentCharacter } from "./AgentCharacter";
 import { DayNightLight } from "./DayNightLight";
@@ -18,6 +20,25 @@ function getAgentPosition(location: string, index: number): [number, number, num
   const positions = SPAWN_POSITIONS[location];
   if (!positions) return [0, 0, 0];
   return positions[index % positions.length];
+}
+
+// Componente interno ao Canvas para poder usar useFrame
+function CameraController({
+  focusTarget,
+  controlsRef,
+}: {
+  focusTarget: React.MutableRefObject<THREE.Vector3 | null>;
+  controlsRef: React.MutableRefObject<OrbitControlsImpl | null>;
+}) {
+  useFrame(() => {
+    if (!controlsRef.current || !focusTarget.current) return;
+    controlsRef.current.target.lerp(focusTarget.current, 0.08);
+    if (controlsRef.current.target.distanceTo(focusTarget.current) < 0.05) {
+      focusTarget.current = null;
+    }
+    controlsRef.current.update();
+  });
+  return null;
 }
 
 interface Scene3DProps {
@@ -43,6 +64,9 @@ export function Scene3D({
   session,
   clearWorkflow,
 }: Scene3DProps) {
+  const controlsRef = useRef<OrbitControlsImpl>(null);
+  const focusTargetRef = useRef<THREE.Vector3 | null>(null);
+
   const agentsByLocation = agents.reduce<Record<string, Agent[]>>((acc, a) => {
     if (a.location === "workspace") return acc;
     (acc[a.location] ??= []).push(a);
@@ -53,7 +77,10 @@ export function Scene3D({
   const conferenceCount = agentsByLocation.conference?.length ?? 0;
 
   return (
-    <div className={`scene-3d ${className}`.trim()} style={{ width: "100%", height: "400px", minHeight: "400px" }}>
+    <div
+      className={`scene-3d ${className}`.trim()}
+      style={{ width: "100%", height: "600px", minHeight: "600px" }}
+    >
       {hasActiveWorkflow && (
         <div className="scene-3d__workflow-banner">
           <span className="scene-3d__workflow-icon">&#x1F389;</span>
@@ -61,7 +88,12 @@ export function Scene3D({
             {session?.workflowLabel?.toUpperCase() ?? "WORKFLOW"} — {conferenceCount} AGENTS
           </span>
           {clearWorkflow && (
-            <button type="button" className="scene-3d__workflow-end" onClick={clearWorkflow} title="End workflow">
+            <button
+              type="button"
+              className="scene-3d__workflow-end"
+              onClick={clearWorkflow}
+              title="End workflow"
+            >
               &#215;
             </button>
           )}
@@ -72,9 +104,9 @@ export function Scene3D({
         shadows
         gl={{ antialias: true, alpha: false }}
       >
-        <color attach="background" args={["#1a1a2e"]} />
+        <color attach="background" args={["#16161e"]} />
         <DayNightLight />
-        <pointLight position={[-5, 5, 5]} intensity={0.3} />
+        <CameraController focusTarget={focusTargetRef} controlsRef={controlsRef} />
         <Suspense fallback={null}>
           <OfficeEnvironment onEgg={onEgg} />
           {Object.entries(agentsByLocation).map(([location, list]) =>
@@ -85,18 +117,20 @@ export function Scene3D({
                 position={getAgentPosition(location, i)}
                 isSelected={selectedIds.has(agent.id)}
                 isThinking={thinkingIds.has(agent.id)}
-                isArriving={arrivingIds.has(agent.id)}
                 onClick={onAgentClick3D}
+                onFocusRequest={(pos) => { focusTargetRef.current = pos; }}
               />
             ))
           )}
         </Suspense>
         <OrbitControls
+          ref={controlsRef}
           enablePan
           enableZoom
           minDistance={5}
           maxDistance={25}
           maxPolarAngle={Math.PI / 2 - 0.1}
+          onStart={() => { focusTargetRef.current = null; }}
         />
       </Canvas>
     </div>
