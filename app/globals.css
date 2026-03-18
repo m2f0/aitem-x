@@ -3738,3 +3738,96 @@ body {
   opacity: 0.28;
   cursor: default;
 }
+
+/* ── Setup Page ─────────────────────────────────────────────── */
+.setup-page {
+  font-family: var(--font-pixel, 'VT323', monospace);
+  max-width: 680px;
+  margin: 60px auto;
+  padding: 0 24px;
+  color: var(--color-text, #e0e0e0);
+}
+
+.setup-title {
+  font-size: 2rem;
+  color: var(--color-accent, #00ff88);
+  margin-bottom: 32px;
+  letter-spacing: 2px;
+}
+
+.setup-section {
+  border: 1px solid var(--color-border, #333);
+  padding: 20px;
+  margin-bottom: 20px;
+  background: var(--color-surface, #111);
+}
+
+.setup-section h2 {
+  font-size: 1.1rem;
+  color: var(--color-accent, #00ff88);
+  margin: 0 0 16px 0;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.health-grid { display: flex; flex-direction: column; gap: 8px; }
+
+.health-row {
+  display: grid;
+  grid-template-columns: 20px 100px 1fr;
+  gap: 12px;
+  font-size: 0.9rem;
+  padding: 4px 0;
+}
+
+.health-ok .health-icon { color: #00ff88; }
+.health-warn .health-icon { color: #ffaa00; }
+.health-error .health-icon { color: #ff4444; }
+
+.health-label { font-weight: bold; text-transform: uppercase; }
+.health-detail { color: var(--color-text-muted, #888); word-break: break-all; }
+
+.issue-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+
+.issue {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  grid-template-rows: auto auto;
+  gap: 2px 12px;
+  font-size: 0.9rem;
+}
+
+.issue--error .issue-icon { color: #ff4444; }
+.issue--warn .issue-icon { color: #ffaa00; }
+.issue-icon { grid-row: span 2; align-self: center; font-size: 1.2rem; }
+.issue-message { font-weight: bold; }
+.issue-action { color: var(--color-text-muted, #888); font-size: 0.85rem; }
+
+.setup-command {
+  background: var(--color-bg-code, #1a1a1a);
+  border: 1px solid var(--color-border, #333);
+  padding: 12px 16px;
+  font-family: var(--font-pixel, monospace);
+  color: var(--color-accent, #00ff88);
+  font-size: 1rem;
+  margin: 12px 0;
+}
+
+.setup-hint { color: var(--color-text-muted, #888); font-size: 0.85rem; margin: 4px 0 0; }
+
+.setup-refresh-btn {
+  background: transparent;
+  border: 1px solid var(--color-accent, #00ff88);
+  color: var(--color-accent, #00ff88);
+  font-family: var(--font-pixel, monospace);
+  font-size: 1rem;
+  padding: 8px 20px;
+  cursor: pointer;
+  letter-spacing: 1px;
+  margin-top: 8px;
+  transition: background 0.15s;
+}
+
+.setup-refresh-btn:hover {
+  background: rgba(0, 255, 136, 0.08);
+}
