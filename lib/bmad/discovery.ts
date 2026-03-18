@@ -40,7 +40,7 @@ function resolveLatestVersionDir(baseDir: string): string | null {
     const versionsDir = path.join(baseDir, "versions");
     const dirs = fs
       .readdirSync(versionsDir)
-      .filter((d) => /^\d{4}\.\d{1,2}\.\d{1,2}-[a-f0-9]+$/.test(d))
+      .filter((d) => /^\d{4}\.\d{1,2}\.\d{1,2}-[a-zA-Z0-9-]+$/.test(d))
       .sort((a, b) => {
         const toNum = (s: string) => {
           const parts = s.split("-")[0].split(".");
