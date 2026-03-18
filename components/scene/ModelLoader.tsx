@@ -16,12 +16,89 @@ function getBasePath(modelType: "furniture" | "building" | "character") {
   return BUILDING_BASE;
 }
 
-const FURNITURE_MATERIALS: Record<string, { color: string; roughness: number; metalness: number }> = {
-  wood:        { color: "#c8a882", roughness: 0.8, metalness: 0.0 },
-  metal:       { color: "#9ab4c8", roughness: 0.4, metalness: 0.6 },
-  metalDark:   { color: "#7a94a8", roughness: 0.3, metalness: 0.7 },
-  metalMedium: { color: "#8aa4b8", roughness: 0.35, metalness: 0.65 },
-  carpet:      { color: "#6a7a8a", roughness: 1.0, metalness: 0.0 },
+// --- Procedural canvas textures para móveis ---
+
+const TEX_CACHE = new Map<string, THREE.CanvasTexture>();
+
+function getTexture(name: string, create: () => THREE.CanvasTexture): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  if (!TEX_CACHE.has(name)) TEX_CACHE.set(name, create());
+  return TEX_CACHE.get(name)!;
+}
+
+function makeWoodTex(): THREE.CanvasTexture {
+  const S = 256;
+  const c = document.createElement("canvas");
+  c.width = S; c.height = S;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#c8a882";
+  ctx.fillRect(0, 0, S, S);
+  let seed = 42;
+  const rng = () => { seed = (seed * 1664525 + 1013904223) & 0xffffffff; return (seed >>> 0) / 4294967295; };
+  for (let i = 0; i < 60; i++) {
+    const y = (i / 60) * S;
+    ctx.strokeStyle = i % 3 === 0 ? `rgba(90,55,20,0.15)` : `rgba(215,180,130,0.10)`;
+    ctx.lineWidth = rng() * 1.5 + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(0, y + (rng() - 0.5) * 6);
+    ctx.quadraticCurveTo(S / 2, y + (rng() - 0.5) * 8, S, y + (rng() - 0.5) * 6);
+    ctx.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(4, 4);
+  return t;
+}
+
+function makeMetalTex(): THREE.CanvasTexture {
+  const S = 256;
+  const c = document.createElement("canvas");
+  c.width = S; c.height = S;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#9ab4c8";
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 80; i++) {
+    const y = (i / 80) * S;
+    ctx.strokeStyle = i % 4 === 0 ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.05)";
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(0, y); ctx.lineTo(S, y); ctx.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(4, 4);
+  return t;
+}
+
+function makeCarpetTex(): THREE.CanvasTexture {
+  const S = 128;
+  const c = document.createElement("canvas");
+  c.width = S; c.height = S;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#6a7a8a";
+  ctx.fillRect(0, 0, S, S);
+  const sz = 4;
+  for (let y = 0; y < S; y += sz) {
+    for (let x = 0; x < S; x += sz) {
+      ctx.fillStyle = (Math.floor(x / sz) + Math.floor(y / sz)) % 2 === 0
+        ? "rgba(255,255,255,0.07)"
+        : "rgba(0,0,0,0.07)";
+      ctx.fillRect(x, y, sz, sz);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(6, 6);
+  return t;
+}
+
+// Material name → preset PBR + texName
+const FURNITURE_MATERIALS: Record<string, { color: string; roughness: number; metalness: number; texName: string }> = {
+  wood:        { color: "#c8a882", roughness: 0.8, metalness: 0.0, texName: "wood" },
+  metal:       { color: "#9ab4c8", roughness: 0.4, metalness: 0.6, texName: "metal" },
+  metalDark:   { color: "#7a94a8", roughness: 0.3, metalness: 0.7, texName: "metal" },
+  metalMedium: { color: "#8aa4b8", roughness: 0.35, metalness: 0.65, texName: "metal" },
+  carpet:      { color: "#6a7a8a", roughness: 1.0, metalness: 0.0, texName: "carpet" },
 };
 
 function applyMaterials(scene: Group, type: "furniture" | "building" | "character") {
@@ -29,16 +106,37 @@ function applyMaterials(scene: Group, type: "furniture" | "building" | "characte
     if (!(child instanceof THREE.Mesh)) return;
     child.castShadow = true;
     child.receiveShadow = true;
+
+    if (type === "character") {
+      // Converter MeshPhongMaterial → MeshStandardMaterial preservando a textura
+      if (child.material instanceof THREE.MeshStandardMaterial) return;
+      const phong = Array.isArray(child.material) ? null : child.material as THREE.MeshPhongMaterial;
+      child.material = new THREE.MeshStandardMaterial({
+        map: phong?.map ?? null,
+        roughness: 0.9,
+        metalness: 0.0,
+      });
+      return;
+    }
+
     if (type === "furniture") {
       if (child.material instanceof THREE.MeshStandardMaterial) return;
-      const matName = (child.material as THREE.MeshBasicMaterial)?.name ?? "";
+      const matName = (Array.isArray(child.material) ? "" : (child.material as THREE.Material).name) ?? "";
       const preset = FURNITURE_MATERIALS[matName];
-      const base = preset ?? { color: undefined, roughness: 0.7, metalness: 0.0 };
       const existing = Array.isArray(child.material) ? null : child.material as THREE.MeshBasicMaterial;
+
+      let map: THREE.CanvasTexture | null = null;
+      let color = preset?.color ?? existing?.color ?? "#cccccc";
+
+      if (preset?.texName === "wood")   { map = getTexture("wood",   makeWoodTex);   color = "#ffffff"; }
+      if (preset?.texName === "metal")  { map = getTexture("metal",  makeMetalTex);  color = "#ffffff"; }
+      if (preset?.texName === "carpet") { map = getTexture("carpet", makeCarpetTex); color = "#ffffff"; }
+
       child.material = new THREE.MeshStandardMaterial({
-        color: base.color ?? existing?.color ?? '#cccccc',
-        roughness: base.roughness,
-        metalness: base.metalness,
+        color,
+        map,
+        roughness: preset?.roughness ?? 0.7,
+        metalness: preset?.metalness ?? 0.0,
       });
     }
   });
@@ -73,7 +171,6 @@ export function Model({ name, type, position = [0, 0, 0], rotation = [0, 0, 0], 
 
   if (!scene) return null;
 
-  // Aplicar materiais no original antes de clonar
   applyMaterials(scene, type);
 
   return (

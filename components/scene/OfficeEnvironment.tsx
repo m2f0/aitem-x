@@ -156,6 +156,28 @@ export function OfficeEnvironment({ onEgg }: OfficeEnvironmentProps) {
         <Model name="chairRounded" type="furniture" position={[1.5, 0, 7.4]} scale={SCALE} />
         <Model name="cabinetTelevision" type="furniture" position={[4, 0, 2]} scale={SCALE} rotation={[0, -Math.PI / 2, 0]} onClick={() => onEgg?.("tv")} />
 
+        {/* === PAREDES EXTERNAS (x -13..+13, z 0..12, h 3) === */}
+        {/* Parede traseira (z=0) */}
+        <mesh position={[0, 1.5, 0]} castShadow receiveShadow>
+          <boxGeometry args={[26, 3, 0.2]} />
+          {wallMat("#4a4a5e")}
+        </mesh>
+        {/* Parede frontal (z=12) */}
+        <mesh position={[0, 1.5, 12]} castShadow receiveShadow>
+          <boxGeometry args={[26, 3, 0.2]} />
+          {wallMat("#4a4a5e")}
+        </mesh>
+        {/* Parede esquerda (x=-13) */}
+        <mesh position={[-13, 1.5, 6]} castShadow receiveShadow>
+          <boxGeometry args={[0.2, 3, 12]} />
+          {wallMat("#4a4a5e")}
+        </mesh>
+        {/* Parede direita (x=+13) */}
+        <mesh position={[13, 1.5, 6]} castShadow receiveShadow>
+          <boxGeometry args={[0.2, 3, 12]} />
+          {wallMat("#4a4a5e")}
+        </mesh>
+
         {/* === KITCHEN FURNITURE (x 5..13, z 0..12) === */}
         <Model name="kitchenBar" type="furniture" position={[7.5, 0, 2]} scale={SCALE} onClick={() => onEgg?.("counter")} />
         <Model name="kitchenBar" type="furniture" position={[10, 0, 2]} scale={SCALE} />
