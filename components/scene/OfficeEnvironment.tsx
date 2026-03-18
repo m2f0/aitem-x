@@ -66,12 +66,12 @@ export function OfficeEnvironment({ onEgg }: OfficeEnvironmentProps) {
       conf:    makeTileTex("#2a2a4a", "#5a5a8a"),
       kitchen: makeTileTex("#3a2a2a", "#7a4a4a"),
       base:    makeTileTex("#1e1e2e", "#3a3a4e"),
-      wall:    makeWallTex("#4a4a5e", "#2a2a3e"),
+      wall:    makeWallTex("#ddd8cc", "#b8b0a0"),
     });
   }, []);
 
-  const wallMat = (color: string) => (
-    <meshStandardMaterial color={tex.wall ? "#ffffff" : color} map={tex.wall} roughness={0.8} metalness={0.1} />
+  const wallMat = (_color: string) => (
+    <meshStandardMaterial color="#ffffff" map={tex.wall ?? null} roughness={0.9} metalness={0.0} emissive="#ded9ce" emissiveIntensity={0.15} />
   );
 
   return (
