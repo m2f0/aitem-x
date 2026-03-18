@@ -66,7 +66,8 @@ export function OfficeEnvironment({ onEgg }: OfficeEnvironmentProps) {
       conf:    makeTileTex("#2a2a4a", "#5a5a8a"),
       kitchen: makeTileTex("#3a2a2a", "#7a4a4a"),
       base:    makeTileTex("#1e1e2e", "#3a3a4e"),
-      wall:    makeWallTex("#ddd8cc", "#b8b0a0"),
+      wall:     makeWallTex("#ddd8cc", "#b8b0a0"),
+      workspace: makeTileTex("#252535", "#3a3a50"),
     });
   }, []);
 
@@ -162,9 +163,13 @@ export function OfficeEnvironment({ onEgg }: OfficeEnvironmentProps) {
           <boxGeometry args={[26, 3, 0.2]} />
           {wallMat("#4a4a5e")}
         </mesh>
-        {/* Parede frontal (z=12) */}
-        <mesh position={[0, 1.5, 12]} castShadow receiveShadow>
-          <boxGeometry args={[26, 3, 0.2]} />
+        {/* Parede frontal (z=12) — 2 segmentos laterais, passagem central x=-4..4 */}
+        <mesh position={[-8.5, 1.5, 12]} castShadow receiveShadow>
+          <boxGeometry args={[9, 3, 0.2]} />
+          {wallMat("#4a4a5e")}
+        </mesh>
+        <mesh position={[8.5, 1.5, 12]} castShadow receiveShadow>
+          <boxGeometry args={[9, 3, 0.2]} />
           {wallMat("#4a4a5e")}
         </mesh>
         {/* Parede esquerda (x=-13) */}
@@ -213,6 +218,78 @@ export function OfficeEnvironment({ onEgg }: OfficeEnvironmentProps) {
         <Model name="tableCoffee" type="furniture" position={[9, 0, 8]} scale={SCALE * 0.9} />
         <Model name="loungeChair" type="furniture" position={[7, 0, 8.5]} scale={SCALE} rotation={[0, Math.PI / 4, 0]} />
         <Model name="loungeChair" type="furniture" position={[11, 0, 8.5]} scale={SCALE} rotation={[0, -Math.PI / 4, 0]} />
+
+        {/* === ZONA DE WORKSPACE (z=12..23) === */}
+
+        {/* Piso workspace — textura escura diferenciada */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.005, 17.5]} receiveShadow>
+          <planeGeometry args={[26, 11]} />
+          <meshStandardMaterial color={tex.workspace ? "#ffffff" : "#252535"} map={tex.workspace ?? null} roughness={1} />
+        </mesh>
+
+        {/* Parede traseira workspace (z=23) */}
+        <mesh position={[0, 1.5, 23]} castShadow receiveShadow>
+          <boxGeometry args={[26, 3, 0.2]} />
+          {wallMat("#4a4a5e")}
+        </mesh>
+
+        {/* Extensão parede esquerda (x=-13, z=12..23) */}
+        <mesh position={[-13, 1.5, 17.5]} castShadow receiveShadow>
+          <boxGeometry args={[0.2, 3, 11]} />
+          {wallMat("#4a4a5e")}
+        </mesh>
+
+        {/* Extensão parede direita (x=+13, z=12..23) */}
+        <mesh position={[13, 1.5, 17.5]} castShadow receiveShadow>
+          <boxGeometry args={[0.2, 3, 11]} />
+          {wallMat("#4a4a5e")}
+        </mesh>
+
+        {/* Divisória entre colunas — x=-4 (alinhada à passagem da parede frontal) */}
+        <mesh position={[-4, 0.75, 17.75]} castShadow receiveShadow>
+          <boxGeometry args={[0.15, 1.5, 10.5]} />
+          {wallMat("#4a4a5e")}
+        </mesh>
+
+        {/* Divisória entre colunas — x=+4 */}
+        <mesh position={[4, 0.75, 17.75]} castShadow receiveShadow>
+          <boxGeometry args={[0.15, 1.5, 10.5]} />
+          {wallMat("#4a4a5e")}
+        </mesh>
+
+        {/* Divisória entre fileiras — z=17.5 (fundo da fileira 1, separador do corredor interno) */}
+        <mesh position={[0, 0.75, 17.5]} castShadow receiveShadow>
+          <boxGeometry args={[26, 1.5, 0.15]} />
+          {wallMat("#4a4a5e")}
+        </mesh>
+
+        {/* === FILEIRA 1 — cubículos (z=12.5..17.5, agente z=15.5) === */}
+        {/* x=-8 */}
+        <Model name="desk" type="furniture" position={[-8, 0, 14.5]} scale={SCALE} rotation={[0, 0, 0]} />
+        <Model name="computerScreen" type="furniture" position={[-8, 0.5, 14.5]} scale={SCALE * 0.8} rotation={[0, 0, 0]} />
+        <Model name="chairDesk" type="furniture" position={[-8, 0, 16.5]} scale={SCALE} rotation={[0, 0, 0]} />
+        {/* x=0 */}
+        <Model name="desk" type="furniture" position={[0, 0, 14.5]} scale={SCALE} rotation={[0, 0, 0]} />
+        <Model name="computerScreen" type="furniture" position={[0, 0.5, 14.5]} scale={SCALE * 0.8} rotation={[0, 0, 0]} />
+        <Model name="chairDesk" type="furniture" position={[0, 0, 16.5]} scale={SCALE} rotation={[0, 0, 0]} />
+        {/* x=+8 */}
+        <Model name="desk" type="furniture" position={[8, 0, 14.5]} scale={SCALE} rotation={[0, 0, 0]} />
+        <Model name="computerScreen" type="furniture" position={[8, 0.5, 14.5]} scale={SCALE * 0.8} rotation={[0, 0, 0]} />
+        <Model name="chairDesk" type="furniture" position={[8, 0, 16.5]} scale={SCALE} rotation={[0, 0, 0]} />
+
+        {/* === FILEIRA 2 — cubículos (z=19..23, agente z=21) === */}
+        {/* x=-8 */}
+        <Model name="desk" type="furniture" position={[-8, 0, 20]} scale={SCALE} rotation={[0, 0, 0]} />
+        <Model name="computerScreen" type="furniture" position={[-8, 0.5, 20]} scale={SCALE * 0.8} rotation={[0, 0, 0]} />
+        <Model name="chairDesk" type="furniture" position={[-8, 0, 22]} scale={SCALE} rotation={[0, 0, 0]} />
+        {/* x=0 */}
+        <Model name="desk" type="furniture" position={[0, 0, 20]} scale={SCALE} rotation={[0, 0, 0]} />
+        <Model name="computerScreen" type="furniture" position={[0, 0.5, 20]} scale={SCALE * 0.8} rotation={[0, 0, 0]} />
+        <Model name="chairDesk" type="furniture" position={[0, 0, 22]} scale={SCALE} rotation={[0, 0, 0]} />
+        {/* x=+8 */}
+        <Model name="desk" type="furniture" position={[8, 0, 20]} scale={SCALE} rotation={[0, 0, 0]} />
+        <Model name="computerScreen" type="furniture" position={[8, 0.5, 20]} scale={SCALE * 0.8} rotation={[0, 0, 0]} />
+        <Model name="chairDesk" type="furniture" position={[8, 0, 22]} scale={SCALE} rotation={[0, 0, 0]} />
       </group>
     </Suspense>
   );

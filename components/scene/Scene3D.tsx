@@ -24,6 +24,11 @@ const SPAWN_POSITIONS: Record<string, [number, number, number][]> = {
     [7, 0, 3.5], [10, 0, 3.5], [12, 0, 4],
     [7.5, 0, 7], [10, 0, 7],   [12, 0, 8],
   ],
+  // Fileira 1 (z=15.5) e Fileira 2 (z=21) — cubículos individuais
+  workspace: [
+    [-8, 0, 15.5], [0, 0, 15.5], [8, 0, 15.5],
+    [-8, 0, 21],   [0, 0, 21],   [8, 0, 21],
+  ],
 };
 
 function getAgentPosition(location: string, index: number): [number, number, number] {
@@ -76,7 +81,6 @@ export function Scene3D({
   const focusTargetRef = useRef<THREE.Vector3 | null>(null);
 
   const agentsByLocation = agents.reduce<Record<string, Agent[]>>((acc, a) => {
-    if (a.location === "workspace") return acc;
     (acc[a.location] ??= []).push(a);
     return acc;
   }, {});
