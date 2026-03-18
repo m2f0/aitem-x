@@ -52,7 +52,6 @@ interface AgentCharacterProps {
   position: [number, number, number];
   isSelected?: boolean;
   isThinking?: boolean;
-  isArriving?: boolean;
   onClick?: (agent: Agent, clientX: number, clientY: number, ctrlKey: boolean) => void;
   onFocusRequest?: (pos: THREE.Vector3) => void;
 }
@@ -62,7 +61,6 @@ export function AgentCharacter({
   position,
   isSelected,
   isThinking,
-  isArriving,
   onClick,
   onFocusRequest,
 }: AgentCharacterProps) {
@@ -76,6 +74,7 @@ export function AgentCharacter({
   const targetPos = useRef(new THREE.Vector3(...position));
   const particleYs = useRef(PARTICLE_OFFSETS.map((_, i) => 0.8 + i * 0.07));
   const particleRefs = useRef<(THREE.Mesh | null)[]>(PARTICLE_OFFSETS.map(() => null));
+  const prevThinkingRef = useRef(false);
 
   useFrame(({ camera, clock }, delta) => {
     if (!groupRef.current) return;
@@ -94,6 +93,12 @@ export function AgentCharacter({
     const t = clock.elapsedTime;
 
     if (isThinking) {
+      // Resetar partículas quando thinking inicia
+      if (!prevThinkingRef.current) {
+        particleYs.current = PARTICLE_OFFSETS.map((_, i) => 0.8 + i * 0.07);
+      }
+      prevThinkingRef.current = true;
+
       // Float: sobe e desce + leve balanço
       groupRef.current.position.y = currentPos.current.y + Math.sin(t * 2.0) * 0.15;
       groupRef.current.rotation.x = Math.sin(t * 1.5) * 0.05;
@@ -111,6 +116,7 @@ export function AgentCharacter({
         }
       });
     } else {
+      prevThinkingRef.current = false;
       groupRef.current.rotation.x = 0;
 
       // Idle pulse
