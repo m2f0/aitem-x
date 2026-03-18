@@ -909,6 +909,12 @@ body {
   flex: 1;
   overflow-y: auto;
   padding: var(--spacing-md);
+  transition: opacity 0.18s ease;
+}
+
+.main-content__view--fading {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .main-content__view-header {

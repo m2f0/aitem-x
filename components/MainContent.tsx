@@ -179,9 +179,15 @@ export function MainContent() {
     localStorage.setItem("aiteam-view-mode", viewMode);
   }, [viewMode]);
 
+  const [viewFading, setViewFading] = useState(false);
+
   const handleViewToggle = useCallback(() => {
-    setViewMode((prev) => (prev === "2d" ? "3d" : "2d"));
     playSound("click");
+    setViewFading(true);
+    setTimeout(() => {
+      setViewMode((prev) => (prev === "2d" ? "3d" : "2d"));
+      setViewFading(false);
+    }, 180);
   }, []);
 
   const addToast = useCallback((text: string, type: ToastEvent["type"] = "info", agentId?: string) => {
@@ -720,7 +726,7 @@ export function MainContent() {
         selectedAgentId={drawerAgentId}
         onSelectAgent={(agent) => setDrawerAgentId(agent.id)}
       />
-      <div className="main-content__view">
+      <div className={`main-content__view${viewFading ? " main-content__view--fading" : ""}`}>
       <div className="main-content__view-header">
         <ViewToggle viewMode={viewMode} onToggle={handleViewToggle} />
       </div>
