@@ -178,6 +178,33 @@ export function OfficeEnvironment({ onEgg }: OfficeEnvironmentProps) {
           {wallMat("#4a4a5e")}
         </mesh>
 
+        {/* === ENFEITES DE PAREDE === */}
+        {/* Cantos traseiros — plantas grandes */}
+        <Model name="pottedPlant" type="furniture" position={[-12.4, 0, 0.5]} scale={SCALE} />
+        <Model name="pottedPlant" type="furniture" position={[12.4, 0, 0.5]} scale={SCALE} />
+        {/* Ao longo da parede traseira — office */}
+        <Model name="plantSmall1" type="furniture" position={[-10, 0, 0.4]} scale={SCALE} />
+        <Model name="plantSmall2" type="furniture" position={[-7, 0, 0.4]} scale={SCALE} />
+        <Model name="plantSmall3" type="furniture" position={[-4, 0, 0.4]} scale={SCALE} />
+        {/* Ao longo da parede traseira — conference */}
+        <Model name="plantSmall1" type="furniture" position={[0.5, 0, 0.4]} scale={SCALE} />
+        <Model name="plantSmall3" type="furniture" position={[3.5, 0, 0.4]} scale={SCALE} />
+        {/* Ao longo da parede traseira — kitchen */}
+        <Model name="plantSmall2" type="furniture" position={[6.5, 0, 0.4]} scale={SCALE} />
+        <Model name="pottedPlant"  type="furniture" position={[11, 0, 0.4]} scale={SCALE} />
+        {/* Parede esquerda (x=-12.5) */}
+        <Model name="pottedPlant" type="furniture" position={[-12.4, 0, 6]} scale={SCALE} rotation={[0, Math.PI / 2, 0]} />
+        <Model name="plantSmall2" type="furniture" position={[-12.4, 0, 10]} scale={SCALE} rotation={[0, Math.PI / 2, 0]} />
+        {/* Parede direita (x=12.5) */}
+        <Model name="pottedPlant" type="furniture" position={[12.4, 0, 6]} scale={SCALE} rotation={[0, -Math.PI / 2, 0]} />
+        <Model name="plantSmall1" type="furniture" position={[12.4, 0, 10]} scale={SCALE} rotation={[0, -Math.PI / 2, 0]} />
+        {/* Estantes no office (parede traseira) */}
+        <Model name="bookcaseClosed" type="furniture" position={[-11, 0, 0.5]} scale={SCALE * 0.9} />
+        <Model name="bookcaseOpen"   type="furniture" position={[-5.5, 0, 0.5]} scale={SCALE * 0.9} />
+        {/* Luminárias de chão nos cantos frontais */}
+        <Model name="lampSquareFloor" type="furniture" position={[-12.4, 0, 11.5]} scale={SCALE} />
+        <Model name="lampSquareFloor" type="furniture" position={[12.4, 0, 11.5]} scale={SCALE} />
+
         {/* === KITCHEN FURNITURE (x 5..13, z 0..12) === */}
         <Model name="kitchenBar" type="furniture" position={[7.5, 0, 2]} scale={SCALE} onClick={() => onEgg?.("counter")} />
         <Model name="kitchenBar" type="furniture" position={[10, 0, 2]} scale={SCALE} />

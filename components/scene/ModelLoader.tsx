@@ -95,10 +95,12 @@ function makeCarpetTex(): THREE.CanvasTexture {
 // Material name → preset PBR + texName
 const FURNITURE_MATERIALS: Record<string, { color: string; roughness: number; metalness: number; texName: string }> = {
   wood:        { color: "#c8a882", roughness: 0.8, metalness: 0.0, texName: "wood" },
+  woodDark:    { color: "#ad7440", roughness: 0.85, metalness: 0.0, texName: "wood" },
   metal:       { color: "#9ab4c8", roughness: 0.4, metalness: 0.6, texName: "metal" },
   metalDark:   { color: "#7a94a8", roughness: 0.3, metalness: 0.7, texName: "metal" },
   metalMedium: { color: "#8aa4b8", roughness: 0.35, metalness: 0.65, texName: "metal" },
   carpet:      { color: "#6a7a8a", roughness: 1.0, metalness: 0.0, texName: "carpet" },
+  plant:       { color: "#2ed17a", roughness: 0.95, metalness: 0.0, texName: "" },
 };
 
 function applyMaterials(scene: Group, type: "furniture" | "building" | "character") {
