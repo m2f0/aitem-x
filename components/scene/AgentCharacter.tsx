@@ -75,6 +75,7 @@ export function AgentCharacter({
   const currentPos = useRef(new THREE.Vector3(...position));
   const targetPos = useRef(new THREE.Vector3(...position));
   const particleYs = useRef(PARTICLE_OFFSETS.map((_, i) => 0.8 + i * 0.07));
+  const particleRefs = useRef<(THREE.Mesh | null)[]>(PARTICLE_OFFSETS.map(() => null));
 
   useFrame(({ camera, clock }, delta) => {
     if (!groupRef.current) return;
@@ -101,6 +102,13 @@ export function AgentCharacter({
       particleYs.current = particleYs.current.map((y, i) => {
         const next = y + delta * (0.3 + i * 0.08);
         return next > 1.8 ? 0.8 + i * 0.07 : next;
+      });
+      // Atualizar posição das malhas diretamente (imperativo — sem re-render)
+      particleYs.current.forEach((y, i) => {
+        const mesh = particleRefs.current[i];
+        if (mesh) {
+          mesh.position.set(PARTICLE_OFFSETS[i][0], y, PARTICLE_OFFSETS[i][1]);
+        }
       });
     } else {
       groupRef.current.rotation.x = 0;
@@ -161,7 +169,11 @@ export function AgentCharacter({
 
       {/* Partículas (thinking) */}
       {isThinking && PARTICLE_OFFSETS.map((offset, i) => (
-        <mesh key={i} position={[offset[0], particleYs.current[i], offset[1]]}>
+        <mesh
+          key={i}
+          ref={(el) => { particleRefs.current[i] = el; }}
+          position={[offset[0], particleYs.current[i], offset[1]]}
+        >
           <sphereGeometry args={[0.04, 6, 6]} />
           <meshBasicMaterial color="#f39c12" transparent opacity={0.85} />
         </mesh>
