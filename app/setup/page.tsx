@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { checkHealth } from "@/lib/health";
 import { SetupRefreshButton } from "./SetupRefreshButton";
 
@@ -5,15 +6,7 @@ export default async function SetupPage() {
   const health = await checkHealth();
 
   if (health.setupComplete) {
-    // Redirect to dashboard via meta — avoids Next.js redirect loop
-    return (
-      <html>
-        <head>
-          <meta httpEquiv="refresh" content="0;url=/" />
-        </head>
-        <body />
-      </html>
-    );
+    redirect("/");
   }
 
   return (
