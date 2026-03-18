@@ -124,8 +124,16 @@ function applyMaterials(scene: Group, type: "furniture" | "building" | "characte
       if (child.material instanceof THREE.MeshStandardMaterial &&
           child.userData.contextVersion === contextVersion) return;
       const phong = Array.isArray(child.material) ? null : child.material as THREE.MeshPhongMaterial;
+      const map = phong?.map ?? null;
+      // Kenney character atlases usam UV coords negativas em alguns vértices —
+      // RepeatWrapping garante que a textura apareça corretamente em todos os personagens
+      if (map) {
+        map.wrapS = THREE.RepeatWrapping;
+        map.wrapT = THREE.RepeatWrapping;
+        map.needsUpdate = true;
+      }
       child.material = new THREE.MeshStandardMaterial({
-        map: phong?.map ?? null,
+        map,
         roughness: 0.9,
         metalness: 0.0,
       });
