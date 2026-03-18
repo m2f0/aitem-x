@@ -99,7 +99,7 @@ export function Scene3D({
       )}
       <Canvas
         camera={{ position: [8, 6, 8], fov: 50 }}
-        shadows
+        shadows={{ type: THREE.PCFShadowMap }}
         gl={{ antialias: true, alpha: false }}
       >
         <color attach="background" args={["#16161e"]} />

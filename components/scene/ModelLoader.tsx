@@ -34,9 +34,9 @@ function applyMaterials(scene: Group, type: "furniture" | "building" | "characte
       const matName = (child.material as THREE.MeshBasicMaterial)?.name ?? "";
       const preset = FURNITURE_MATERIALS[matName];
       const base = preset ?? { color: undefined, roughness: 0.7, metalness: 0.0 };
-      const existing = child.material as THREE.MeshBasicMaterial;
+      const existing = Array.isArray(child.material) ? null : child.material as THREE.MeshBasicMaterial;
       child.material = new THREE.MeshStandardMaterial({
-        color: base.color ?? (existing.color as THREE.Color),
+        color: base.color ?? existing?.color ?? '#cccccc',
         roughness: base.roughness,
         metalness: base.metalness,
       });
