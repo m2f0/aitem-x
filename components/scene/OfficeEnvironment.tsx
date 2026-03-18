@@ -168,13 +168,21 @@ export function OfficeEnvironment({ onEgg }: OfficeEnvironmentProps) {
           <boxGeometry args={[26, 3, 0.2]} />
           {wallMat("#4a4a5e")}
         </mesh>
-        {/* Parede frontal (z=12) — 2 segmentos laterais, passagem central x=-4..4 */}
-        <mesh position={[-8.5, 1.5, 12]} castShadow receiveShadow>
-          <boxGeometry args={[9, 3, 0.2]} />
+        {/* Parede frontal (z=12) — 4 segmentos com 3 vãos: centro (x=-4..4) + laterais (x≈-8 e x≈8) */}
+        <mesh position={[-11.75, 1.5, 12]} castShadow receiveShadow>
+          <boxGeometry args={[2.5, 3, 0.2]} />{/* x=-13..-10.5 */}
           {wallMat("#4a4a5e")}
         </mesh>
-        <mesh position={[8.5, 1.5, 12]} castShadow receiveShadow>
-          <boxGeometry args={[9, 3, 0.2]} />
+        <mesh position={[-5.25, 1.5, 12]} castShadow receiveShadow>
+          <boxGeometry args={[2.5, 3, 0.2]} />{/* x=-6.5..-4 */}
+          {wallMat("#4a4a5e")}
+        </mesh>
+        <mesh position={[5.25, 1.5, 12]} castShadow receiveShadow>
+          <boxGeometry args={[2.5, 3, 0.2]} />{/* x=4..6.5 */}
+          {wallMat("#4a4a5e")}
+        </mesh>
+        <mesh position={[11.75, 1.5, 12]} castShadow receiveShadow>
+          <boxGeometry args={[2.5, 3, 0.2]} />{/* x=10.5..13 */}
           {wallMat("#4a4a5e")}
         </mesh>
         {/* Parede esquerda (x=-13) */}
@@ -250,21 +258,33 @@ export function OfficeEnvironment({ onEgg }: OfficeEnvironmentProps) {
           {wallMat("#4a4a5e")}
         </mesh>
 
-        {/* Divisória entre colunas — x=-4 (alinhada à passagem da parede frontal) */}
-        <mesh position={[-4, 0.75, 17.75]} castShadow receiveShadow>
-          <boxGeometry args={[0.15, 1.5, 10.5]} />
+        {/* Divisórias de coluna x=-4: só fundo de cada fileira — frente e corredor entre fileiras abertos */}
+        <mesh position={[-4, 0.75, 16.45]} castShadow receiveShadow>
+          <boxGeometry args={[0.15, 1.5, 1.9]} />{/* z=15.5..17.4 — fundo fileira 1 */}
+          {wallMat("#4a4a5e")}
+        </mesh>
+        <mesh position={[-4, 0.75, 20.8]} castShadow receiveShadow>
+          <boxGeometry args={[0.15, 1.5, 4.4]} />{/* z=18.6..23 — fileira 2 */}
           {wallMat("#4a4a5e")}
         </mesh>
 
-        {/* Divisória entre colunas — x=+4 */}
-        <mesh position={[4, 0.75, 17.75]} castShadow receiveShadow>
-          <boxGeometry args={[0.15, 1.5, 10.5]} />
+        {/* Divisórias de coluna x=+4 */}
+        <mesh position={[4, 0.75, 16.45]} castShadow receiveShadow>
+          <boxGeometry args={[0.15, 1.5, 1.9]} />{/* z=15.5..17.4 */}
+          {wallMat("#4a4a5e")}
+        </mesh>
+        <mesh position={[4, 0.75, 20.8]} castShadow receiveShadow>
+          <boxGeometry args={[0.15, 1.5, 4.4]} />{/* z=18.6..23 */}
           {wallMat("#4a4a5e")}
         </mesh>
 
-        {/* Divisória entre fileiras — z=17.5 (fundo da fileira 1, separador do corredor interno) */}
-        <mesh position={[0, 0.75, 17.5]} castShadow receiveShadow>
-          <boxGeometry args={[26, 1.5, 0.15]} />
+        {/* Separador de fileiras z=17.5 — só extremidades, 3 passagens abertas (x≈-8, 0, +8) */}
+        <mesh position={[-11.5, 0.75, 17.5]} castShadow receiveShadow>
+          <boxGeometry args={[3, 1.5, 0.15]} />{/* x=-13..-10 */}
+          {wallMat("#4a4a5e")}
+        </mesh>
+        <mesh position={[11.5, 0.75, 17.5]} castShadow receiveShadow>
+          <boxGeometry args={[3, 1.5, 0.15]} />{/* x=10..13 */}
           {wallMat("#4a4a5e")}
         </mesh>
 
