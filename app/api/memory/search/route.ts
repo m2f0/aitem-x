@@ -12,7 +12,8 @@ export async function GET(req: NextRequest) {
   const q = searchParams.get("q") ?? "";
   const rawAgentId = searchParams.get("agentId");
   const category = (searchParams.get("category") as VaultCategory) ?? undefined;
-  const limit = searchParams.get("limit") ? Number(searchParams.get("limit")) : 10;
+  const rawLimit = Number(searchParams.get("limit") ?? "10");
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 10;
 
   if (rawAgentId !== null && !validateAgentId(rawAgentId)) {
     return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });

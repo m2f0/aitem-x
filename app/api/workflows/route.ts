@@ -8,9 +8,7 @@ export async function GET() {
     const workflows = parseWorkflowManifest();
     return NextResponse.json({ workflows });
   } catch (error) {
-    return NextResponse.json(
-      { error: "Failed to load workflows", detail: String(error) },
-      { status: 500 }
-    );
+    console.error("[/api/workflows] Error:", error);
+    return NextResponse.json({ error: "Failed to load workflows" }, { status: 500 });
   }
 }

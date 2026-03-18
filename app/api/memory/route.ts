@@ -8,6 +8,17 @@ import {
   initProjectMemory,
 } from "@/lib/bmad/memory-bank";
 
+const VALID_SECTIONS = new Set(["decisions", "lessons", "tasks", "projects", "handoffs", "general"]);
+const MAX_TEXT_LENGTH = 10_000;
+
+function validateAgentId(id: string | null): id is string {
+  return !!id && /^[\w\-]+$/.test(id) && id.length <= 64;
+}
+
+function validateSection(section: unknown): section is string {
+  return typeof section === "string" && VALID_SECTIONS.has(section);
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const action = searchParams.get("action");
@@ -26,7 +37,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ conversations: result });
   }
 
-  if (action === "memory" && agentId) {
+  if (action === "memory") {
+    if (!validateAgentId(agentId)) {
+      return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
+    }
     const memory = loadMemoryBank(agentId);
     return NextResponse.json({ agentId, memory });
   }
@@ -39,21 +53,30 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { action, agentId, messages, section, text } = body;
 
-    if (action === "save-conversation" && agentId && messages) {
+    if (action === "save-conversation") {
+      if (!validateAgentId(agentId) || !Array.isArray(messages)) {
+        return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
+      }
       saveConversation(agentId, messages);
       return NextResponse.json({ ok: true });
     }
 
     if (action === "save-conversations" && body.conversations) {
       for (const [id, msgs] of Object.entries(body.conversations)) {
-        if (Array.isArray(msgs) && msgs.length > 0) {
+        if (validateAgentId(id) && Array.isArray(msgs) && msgs.length > 0) {
           saveConversation(id, msgs as Array<{ role: string; text: string }>);
         }
       }
       return NextResponse.json({ ok: true });
     }
 
-    if (action === "append-memory" && agentId && section && text) {
+    if (action === "append-memory") {
+      if (!validateAgentId(agentId) || !validateSection(section)) {
+        return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
+      }
+      if (typeof text !== "string" || text.length === 0 || text.length > MAX_TEXT_LENGTH) {
+        return NextResponse.json({ error: "Invalid text" }, { status: 400 });
+      }
       appendMemory(agentId, section, {
         date: new Date().toISOString().split("T")[0],
         text,
@@ -62,7 +85,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "init-project") {
-      initProjectMemory(body.projectName ?? "AITeam");
+      initProjectMemory(body.projectName ?? "AITEAM-X");
       return NextResponse.json({ ok: true });
     }
 

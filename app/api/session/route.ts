@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
       startedBy = "system",
     } = body;
 
-    if (!activeWorkflow) {
+    if (!activeWorkflow || typeof activeWorkflow !== "string" || !/^[\w\-\s]{1,64}$/.test(activeWorkflow)) {
       return NextResponse.json(
         { error: "activeWorkflow is required (or use action:'clear')" },
         { status: 400 }
@@ -47,6 +47,18 @@ export async function POST(req: NextRequest) {
         { error: `Invalid location. Valid: ${validLocations.join(", ")}` },
         { status: 400 }
       );
+    }
+
+    if (!Array.isArray(participants) || participants.length > 50) {
+      return NextResponse.json({ error: "Invalid participants" }, { status: 400 });
+    }
+    const validParticipant = /^[\w\-]+$/;
+    if (participants.some((p: unknown) => typeof p !== "string" || !validParticipant.test(p) || p.length > 64)) {
+      return NextResponse.json({ error: "Invalid participants" }, { status: 400 });
+    }
+
+    if (typeof workflowLabel === "string" && workflowLabel.length > 128) {
+      return NextResponse.json({ error: "workflowLabel too long" }, { status: 400 });
     }
 
     const session: SessionState = {

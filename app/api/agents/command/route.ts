@@ -15,8 +15,21 @@ import {
 } from "@/lib/bmad/chat-sessions";
 import { buildContext, buildTextBlock } from "@/lib/memory/inject";
 import type { ConversationMessage } from "@/lib/memory/types";
+import { MODEL_OPTIONS } from "@/lib/model-config";
 
 const WORKSPACE = process.cwd();
+
+const VALID_MODEL_IDS = new Set(MODEL_OPTIONS.map((o) => o.id));
+const MAX_COMMAND_LENGTH = 32_000;
+
+function validateAgentId(id: unknown): id is string {
+  return typeof id === "string" && /^[\w\-]+$/.test(id) && id.length <= 64;
+}
+
+function validateModelId(id: unknown): boolean {
+  if (id === undefined || id === null || id === "") return true; // optional
+  return typeof id === "string" && VALID_MODEL_IDS.has(id);
+}
 
 function resolveCursorAgent(): { node: string; index: string } {
   const base = path.join(process.env.LOCALAPPDATA ?? "", "cursor-agent");
@@ -166,8 +179,12 @@ export async function POST(req: NextRequest) {
       recoverySnapshot?: ConversationMessage[];
     };
 
-    if (!agentId) {
-      return NextResponse.json({ error: "agentId is required" }, { status: 400 });
+    if (!validateAgentId(agentId)) {
+      return NextResponse.json({ error: "Invalid agentId" }, { status: 400 });
+    }
+
+    if (!validateModelId(modelId)) {
+      return NextResponse.json({ error: "Invalid modelId" }, { status: 400 });
     }
 
     if (action === "clear-session") {
@@ -177,6 +194,10 @@ export async function POST(req: NextRequest) {
 
     if (!command) {
       return NextResponse.json({ error: "command is required" }, { status: 400 });
+    }
+
+    if (typeof command !== "string" || command.length > MAX_COMMAND_LENGTH) {
+      return NextResponse.json({ error: "command too long" }, { status: 400 });
     }
 
     const persona = parseAgentPersona(agentId);
@@ -190,8 +211,14 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Internal command — returns plain JSON, never enters the normal spawn flow.
+    // Internal command — only accepted from localhost (127.0.0.1 / ::1).
     // Convention: __internal:{type}__ — strip both delimiters before dispatch.
+    const forwardedFor = req.headers.get("x-forwarded-for");
+    const remoteAddr = req.headers.get("x-real-ip") ?? "";
+    const isLocalhost = !forwardedFor && (remoteAddr === "" || remoteAddr === "127.0.0.1" || remoteAddr === "::1");
+    if (internalCommand && !isLocalhost) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     if (internalCommand && typeof command === "string" && command.startsWith("__internal:")) {
       const internalType = command.replace(/^__internal:|__$/g, "");
 
@@ -413,10 +440,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     console.error("[/api/agents/command] Error:", err);
-    const errorMessage = err instanceof Error ? err.message : "Unknown error";
-    return NextResponse.json(
-      { error: `Failed to process command: ${errorMessage}` },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

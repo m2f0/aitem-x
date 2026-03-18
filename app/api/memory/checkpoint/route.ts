@@ -14,8 +14,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
   }
 
-  if (!messages) {
-    return NextResponse.json({ error: "agentId e messages são obrigatórios" }, { status: 400 });
+  if (!Array.isArray(messages) || messages.length === 0 || messages.length > 500) {
+    return NextResponse.json({ error: "Invalid messages" }, { status: 400 });
   }
 
   try {

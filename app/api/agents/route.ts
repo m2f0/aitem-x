@@ -14,9 +14,7 @@ export async function GET() {
     const agents = mapAgentsToStatus(bmadAgents, sprint, session);
     return NextResponse.json({ agents, session, raw: bmadAgents });
   } catch (error) {
-    return NextResponse.json(
-      { error: "Failed to load agents", detail: String(error) },
-      { status: 500 }
-    );
+    console.error("[/api/agents] Error:", error);
+    return NextResponse.json({ error: "Failed to load agents" }, { status: 500 });
   }
 }
