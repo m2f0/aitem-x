@@ -20,10 +20,14 @@ function getBasePath(modelType: "furniture" | "building" | "character") {
 
 const TEX_CACHE = new Map<string, THREE.CanvasTexture>();
 
+// Incrementado cada vez que o Canvas desmonta — permite detectar materiais stale
+let contextVersion = 0;
+
 // Chamado quando o Canvas desmonta — garante que no próximo mount as texturas
 // sejam recriadas para o novo WebGL context (o contexto antigo foi destruído)
 export function clearTextureCache() {
   TEX_CACHE.clear();
+  contextVersion++;
 }
 
 function getTexture(name: string, create: () => THREE.CanvasTexture): THREE.CanvasTexture | null {
@@ -116,19 +120,23 @@ function applyMaterials(scene: Group, type: "furniture" | "building" | "characte
     child.receiveShadow = true;
 
     if (type === "character") {
-      // Converter MeshPhongMaterial → MeshStandardMaterial preservando a textura
-      if (child.material instanceof THREE.MeshStandardMaterial) return;
+      // Pular se já processado para o contexto atual
+      if (child.material instanceof THREE.MeshStandardMaterial &&
+          child.userData.contextVersion === contextVersion) return;
       const phong = Array.isArray(child.material) ? null : child.material as THREE.MeshPhongMaterial;
       child.material = new THREE.MeshStandardMaterial({
         map: phong?.map ?? null,
         roughness: 0.9,
         metalness: 0.0,
       });
+      child.userData.contextVersion = contextVersion;
       return;
     }
 
     if (type === "furniture") {
-      if (child.material instanceof THREE.MeshStandardMaterial) return;
+      // Pular se já processado para o contexto atual
+      if (child.material instanceof THREE.MeshStandardMaterial &&
+          child.userData.contextVersion === contextVersion) return;
       const matName = (Array.isArray(child.material) ? "" : (child.material as THREE.Material).name) ?? "";
       const preset = FURNITURE_MATERIALS[matName];
       const existing = Array.isArray(child.material) ? null : child.material as THREE.MeshBasicMaterial;
@@ -146,6 +154,7 @@ function applyMaterials(scene: Group, type: "furniture" | "building" | "characte
         roughness: preset?.roughness ?? 0.7,
         metalness: preset?.metalness ?? 0.0,
       });
+      child.userData.contextVersion = contextVersion;
     }
   });
 }
