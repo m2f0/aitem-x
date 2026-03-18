@@ -47,6 +47,24 @@ function getStatusColor(status: string): string {
   }
 }
 
+// Cor do anel por módulo — identidade visual constante independente do status
+function getModuleColor(module: string): string {
+  switch (module) {
+    case "core":  return "#9b59b6"; // roxo
+    case "bmm":   return "#3498db"; // azul
+    case "bmgd":  return "#e67e22"; // laranja
+    case "bmb":   return "#2ecc71"; // verde
+    default:      return "#555555";
+  }
+}
+
+// Abreviação do nome para label permanente
+function shortName(name: string): string {
+  // Ex: "BMAD MASTER" → "MASTER", "GAME DESIGNER" → "DESIGNER"
+  const parts = name.trim().split(/\s+/);
+  return parts[parts.length - 1].slice(0, 8);
+}
+
 interface AgentCharacterProps {
   agent: Agent;
   position: [number, number, number];
@@ -140,6 +158,8 @@ export function AgentCharacter({
   };
 
   const statusColor = getStatusColor(agent.status);
+  const moduleColor = getModuleColor(agent.module);
+  const label = shortName(agent.name);
 
   return (
     <group
@@ -148,10 +168,22 @@ export function AgentCharacter({
       onPointerOver={(e) => { e.stopPropagation(); setIsHovered(true); }}
       onPointerOut={() => setIsHovered(false)}
     >
-      {/* Status ring no chão */}
+      {/* Anel de módulo no chão — cor por módulo, emissive pulsado pelo status */}
       <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.45, 0.45, 0.04, 16]} />
-        <meshStandardMaterial color={statusColor} roughness={0.4} metalness={0.3} emissive={statusColor} emissiveIntensity={0.2} />
+        <meshStandardMaterial
+          color={moduleColor}
+          roughness={0.4}
+          metalness={0.3}
+          emissive={moduleColor}
+          emissiveIntensity={agent.status === "working" ? 0.6 : agent.status === "in-meeting" ? 0.4 : 0.2}
+        />
+      </mesh>
+
+      {/* Dot de status (pequeno, centralizado no anel) */}
+      <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.12, 0.12, 0.02, 12]} />
+        <meshBasicMaterial color={statusColor} />
       </mesh>
 
       {/* Modelo do personagem */}
@@ -164,6 +196,30 @@ export function AgentCharacter({
           rotation={[0, 0, 0]}
         />
       </group>
+
+      {/* Label permanente — nome curto sempre visível */}
+      {!isHovered && (
+        <Html center distanceFactor={10} position={[0, 1.55, 0]}>
+          <div
+            style={{
+              background: moduleColor + "cc",
+              color: "#fff",
+              fontFamily: "monospace",
+              fontSize: "9px",
+              fontWeight: "bold",
+              padding: "1px 5px",
+              borderRadius: "3px",
+              whiteSpace: "nowrap",
+              pointerEvents: "none",
+              userSelect: "none",
+              letterSpacing: "0.05em",
+              textShadow: "0 1px 2px rgba(0,0,0,0.8)",
+            }}
+          >
+            {label}
+          </div>
+        </Html>
+      )}
 
       {/* Indicador de seleção */}
       {isSelected && !isThinking && (
@@ -185,23 +241,28 @@ export function AgentCharacter({
         </mesh>
       ))}
 
-      {/* Hover label */}
+      {/* Hover label — detalhes completos */}
       {isHovered && (
         <Html center distanceFactor={8} position={[0, 1.8, 0]}>
           <div
             style={{
-              background: "rgba(0,0,0,0.72)",
+              background: "rgba(0,0,0,0.82)",
               color: "#eee",
               fontFamily: "monospace",
               fontSize: "11px",
-              padding: "3px 8px",
+              padding: "4px 9px",
               borderRadius: "4px",
               whiteSpace: "nowrap",
               pointerEvents: "none",
               userSelect: "none",
+              borderLeft: `3px solid ${moduleColor}`,
             }}
           >
-            {agent.name} · {agent.status}
+            <span style={{ color: moduleColor, fontWeight: "bold" }}>{agent.name}</span>
+            <br />
+            <span style={{ color: statusColor, fontSize: "9px" }}>● {agent.status}</span>
+            {" · "}
+            <span style={{ color: "#aaa", fontSize: "9px" }}>{agent.module.toUpperCase()}</span>
           </div>
         </Html>
       )}
