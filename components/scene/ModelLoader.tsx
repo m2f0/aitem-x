@@ -30,6 +30,7 @@ function applyMaterials(scene: Group, type: "furniture" | "building" | "characte
     child.castShadow = true;
     child.receiveShadow = true;
     if (type === "furniture") {
+      if (child.material instanceof THREE.MeshStandardMaterial) return;
       const matName = (child.material as THREE.MeshBasicMaterial)?.name ?? "";
       const preset = FURNITURE_MATERIALS[matName];
       const base = preset ?? { color: undefined, roughness: 0.7, metalness: 0.0 };
