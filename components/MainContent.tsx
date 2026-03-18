@@ -14,6 +14,8 @@ const Scene3D = dynamic(() => import("./scene/Scene3D").then((m) => ({ default: 
   loading: () => <div className="scene-3d-loading">LOADING 3D...</div>,
 });
 import { CommandPopup } from "./CommandPopup";
+import { ChatDrawer } from "./ChatDrawer";
+import { Sidebar } from "./Sidebar";
 import { SpeechBubbleOverlay } from "./SpeechBubbleOverlay";
 import { EventToast, type ToastEvent } from "./EventToast";
 import { RoomTransition, type TransitionEvent } from "./RoomTransition";
@@ -148,6 +150,7 @@ export function MainContent() {
     return (localStorage.getItem("aiteam-view-mode") as "2d" | "3d") || "2d";
   });
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [drawerAgentId, setDrawerAgentId] = useState<string | null>(null);
   const [popupAnchor, setPopupAnchor] = useState<DOMRect | null>(null);
   const [popupZIndex, setPopupZIndex] = useState(0);
   const [thinkingIds, setThinkingIds] = useState<Set<string>>(new Set());
@@ -176,9 +179,15 @@ export function MainContent() {
     localStorage.setItem("aiteam-view-mode", viewMode);
   }, [viewMode]);
 
+  const [viewFading, setViewFading] = useState(false);
+
   const handleViewToggle = useCallback(() => {
-    setViewMode((prev) => (prev === "2d" ? "3d" : "2d"));
     playSound("click");
+    setViewFading(true);
+    setTimeout(() => {
+      setViewMode((prev) => (prev === "2d" ? "3d" : "2d"));
+      setViewFading(false);
+    }, 180);
   }, []);
 
   const addToast = useCallback((text: string, type: ToastEvent["type"] = "info", agentId?: string) => {
@@ -446,23 +455,13 @@ export function MainContent() {
           return next;
         });
       } else {
-        const hasConversation = (conversationsRef.current.get(agent.id)?.length ?? 0) > 0;
-        const bubbleOpen = agentResponses.has(agent.id);
-
-        if (bubbleOpen) {
-          bringToFront(agent.id);
-        } else if (hasConversation) {
-          reopenBubble(agent);
-          setSelectedIds(new Set());
-          setPopupAnchor(null);
-        } else {
-          openEmptyBubble(agent);
-          setSelectedIds(new Set());
-          setPopupAnchor(null);
-        }
+        // Single-agent click → open ChatDrawer
+        setSelectedIds(new Set());
+        setPopupAnchor(null);
+        setDrawerAgentId(agent.id);
       }
     },
-    [selectedIds, agentResponses, bringToFront, reopenBubble, openEmptyBubble]
+    []
   );
 
   const handleAgentClick3D = useCallback(
@@ -705,6 +704,13 @@ export function MainContent() {
   const selectedAgents = filteredAgents.filter((a) => selectedIds.has(a.id));
   const containerRect = containerRef.current?.getBoundingClientRect();
 
+  // Exclude the drawer agent from SpeechBubbleOverlay to avoid duplication
+  const bubbleResponses = drawerAgentId
+    ? new Map([...agentResponses].filter(([id]) => id !== drawerAgentId))
+    : agentResponses;
+
+  const drawerAgent = drawerAgentId ? agents.find((a) => a.id === drawerAgentId) ?? null : null;
+
   if (loading && agents.length === 0) {
     return (
       <div className="main-content">
@@ -715,6 +721,12 @@ export function MainContent() {
 
   return (
     <div className="main-content" ref={containerRef}>
+      <Sidebar
+        agents={agents}
+        selectedAgentId={drawerAgentId}
+        onSelectAgent={(agent) => setDrawerAgentId(agent.id)}
+      />
+      <div className={`main-content__view${viewFading ? " main-content__view--fading" : ""}`}>
       <div className="main-content__view-header">
         <ViewToggle viewMode={viewMode} onToggle={handleViewToggle} />
       </div>
@@ -754,7 +766,6 @@ export function MainContent() {
           agents={filteredAgents}
           selectedIds={selectedIds}
           thinkingIds={thinkingIds}
-          arrivingIds={arrivingIds}
           onAgentClick3D={handleAgentClick3D}
           onEgg={triggerEgg}
           session={session}
@@ -769,6 +780,7 @@ export function MainContent() {
         agentStats={agentStats}
         onAgentClick={handleAgentClick}
       />
+      </div>{/* end main-content__view */}
       {popupAnchor && selectedAgents.length > 0 && containerRect && (
         <CommandPopup
           agents={selectedAgents}
@@ -780,7 +792,7 @@ export function MainContent() {
         />
       )}
       <SpeechBubbleOverlay
-        responses={agentResponses}
+        responses={bubbleResponses}
         conversations={conversations}
         thinkingIds={thinkingIds}
         streamingIds={streamingIds}
@@ -791,6 +803,19 @@ export function MainContent() {
         onStop={stopAgent}
         onCloseWithHandoff={handleCloseWithHandoff}
       />
+      {drawerAgent && (
+        <ChatDrawer
+          agent={drawerAgent}
+          conversation={conversations.get(drawerAgent.id) ?? []}
+          activeResponse={agentResponses.get(drawerAgent.id) ?? null}
+          isThinking={thinkingIds.has(drawerAgent.id)}
+          isStreaming={streamingIds.has(drawerAgent.id)}
+          thinkingText={thinkingTexts.get(drawerAgent.id) ?? ""}
+          onSend={handleReply}
+          onClose={() => setDrawerAgentId(null)}
+          onStop={stopAgent}
+        />
+      )}
       <EventToast toasts={toasts} onDismiss={dismissToast} />
       <RoomTransition transitions={transitions} onDone={dismissTransition} />
       <button

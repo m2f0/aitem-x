@@ -6,6 +6,7 @@ import {
   getMuted, setMuted, playSound,
   startBgm, stopBgm, isBgmPlaying, getBgmPreference,
 } from "@/lib/sound";
+import { APP_VERSION } from "@/lib/version";
 
 interface TopBarProps {
   onEgg?: (eggId: string) => void;
@@ -69,13 +70,10 @@ export function TopBar({ onEgg, onOpenVault }: TopBarProps) {
     }
   };
 
-  const projectName = config?.projectName ?? "TEAM OVERVIEW";
-  const version = config?.version ?? "1.0";
-
   return (
     <header className="top-bar">
       <span className="top-bar__title" onClick={() => onEgg?.("title")} style={{ cursor: "pointer" }}>
-        {projectName.toUpperCase()} — BMAD v{version}
+        AITEAM-X Beta v{APP_VERSION}
       </span>
       <div className="top-bar__actions">
         <button

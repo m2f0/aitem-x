@@ -37,6 +37,8 @@ export function DayNightLight() {
         shadow-camera-top={15}
         shadow-camera-bottom={-15}
       />
+      <hemisphereLight args={["#b0c4de", "#4a3f35", 0.4]} />
+      <directionalLight position={[-8, 5, -5]} intensity={0.2} />
     </>
   );
 }
