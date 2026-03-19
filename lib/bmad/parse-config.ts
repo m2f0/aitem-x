@@ -2,14 +2,23 @@ import fs from "fs";
 import path from "path";
 import YAML from "yaml";
 import type { BmadConfig } from "../types";
+import { loadConfig } from "@/lib/aiteam-config";
 
-const BMAD_ROOT = path.resolve(process.cwd(), "bmad");
-const CFG_ROOT = path.resolve(process.cwd(), "bmad/_cfg");
+function getBmadRoot(): string {
+  return path.resolve(loadConfig().bmadRoot, "bmad");
+}
+
+function getCfgRoot(): string {
+  return path.resolve(loadConfig().bmadRoot, "bmad/_cfg");
+}
 
 export function parseConfig(): BmadConfig {
-  const corePath = path.join(BMAD_ROOT, "core/config.yaml");
-  const bmmPath = path.join(BMAD_ROOT, "bmm/config.yaml");
-  const manifestPath = path.join(CFG_ROOT, "manifest.yaml");
+  const bmadRoot = getBmadRoot();
+  const cfgRoot = getCfgRoot();
+
+  const corePath = path.join(bmadRoot, "core/config.yaml");
+  const bmmPath = path.join(bmadRoot, "bmm/config.yaml");
+  const manifestPath = path.join(cfgRoot, "manifest.yaml");
 
   const core = YAML.parse(fs.readFileSync(corePath, "utf-8"));
   const bmm = YAML.parse(fs.readFileSync(bmmPath, "utf-8"));

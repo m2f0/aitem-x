@@ -1,0 +1,13 @@
+{
+  "bmadRoot": "./",
+  "locations": {
+    "core": "conference",
+    "bmm": "office",
+    "bmgd": "kitchen",
+    "bmb": "workspace"
+  },
+  "projectName": "",
+  "user": "",
+  "language": "pt-br",
+  "setupComplete": false
+}

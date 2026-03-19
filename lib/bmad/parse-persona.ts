@@ -1,14 +1,21 @@
 import fs from "fs";
 import path from "path";
+import { loadConfig } from "@/lib/aiteam-config";
+import { discoverBmad, type DiscoveredAgent } from "./discovery";
 
-const BMAD_RULES_ROOT = path.join(
-  process.cwd(),
-  ".cursor",
-  "rules",
-  "bmad"
-);
+let _agentMapCache: Map<string, DiscoveredAgent> | null = null;
 
-const BMAD_CONFIG_ROOT = path.join(process.cwd(), "bmad");
+function getAgentMap(): Map<string, DiscoveredAgent> {
+  if (_agentMapCache) return _agentMapCache;
+  const { agents } = discoverBmad(loadConfig().bmadRoot);
+  _agentMapCache = new Map(agents.map((a) => [a.id, a]));
+  return _agentMapCache;
+}
+
+/** Exposed for testing and config reloads — clears module cache. */
+export function _resetAgentMapCache(): void {
+  _agentMapCache = null;
+}
 
 export interface AgentPersona {
   agentId: string;
@@ -29,23 +36,6 @@ export interface BmadModuleConfig {
   projectName: string;
 }
 
-const AGENT_FILE_MAP: Record<string, { file: string; module: string }> = {
-  "bmad-master": { file: "bmad-master.mdc", module: "core" },
-  analyst: { file: "analyst.mdc", module: "bmm" },
-  architect: { file: "architect.mdc", module: "bmm" },
-  dev: { file: "dev.mdc", module: "bmm" },
-  pm: { file: "pm.mdc", module: "bmm" },
-  sm: { file: "sm.mdc", module: "bmm" },
-  tea: { file: "tea.mdc", module: "bmm" },
-  "tech-writer": { file: "tech-writer.mdc", module: "bmm" },
-  "ux-designer": { file: "ux-designer.mdc", module: "bmm" },
-  "bmad-builder": { file: "bmad-builder.mdc", module: "bmb" },
-  "game-architect": { file: "game-architect.mdc", module: "bmgd" },
-  "game-designer": { file: "game-designer.mdc", module: "bmgd" },
-  "game-dev": { file: "game-dev.mdc", module: "bmgd" },
-  "game-scrum-master": { file: "game-scrum-master.mdc", module: "bmgd" },
-};
-
 function extractXmlTag(content: string, tag: string): string {
   const regex = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "i");
   const match = content.match(regex);
@@ -59,15 +49,11 @@ function extractXmlAttr(content: string, tag: string, attr: string): string {
 }
 
 export function parseAgentPersona(agentId: string): AgentPersona | null {
-  const info = AGENT_FILE_MAP[agentId];
-  if (!info) return null;
+  const agent = getAgentMap().get(agentId);
+  if (!agent) return null;
 
-  const filePath = path.join(
-    BMAD_RULES_ROOT,
-    info.module,
-    "agents",
-    info.file
-  );
+  const absRoot = path.resolve(loadConfig().bmadRoot);
+  const filePath = path.join(absRoot, agent.mdcPath);
 
   try {
     const content = fs.readFileSync(filePath, "utf-8");
@@ -101,12 +87,13 @@ export function parseAgentPersona(agentId: string): AgentPersona | null {
 }
 
 export function parseModuleConfig(module: string): BmadModuleConfig {
-  const configPath = path.join(BMAD_CONFIG_ROOT, module, "config.yaml");
+  const bmadRoot = path.resolve(loadConfig().bmadRoot, "bmad");
+  const configPath = path.join(bmadRoot, module, "config.yaml");
   const defaults: BmadModuleConfig = {
     userName: "User",
     communicationLanguage: "pt-br",
     documentOutputLanguage: "pt-br",
-    projectName: "AITeam",
+    projectName: "AITEAM-X",
   };
 
   try {
@@ -130,10 +117,11 @@ export function parseModuleConfig(module: string): BmadModuleConfig {
 }
 
 export function getAgentMdcContent(agentId: string): string | null {
-  const info = AGENT_FILE_MAP[agentId];
-  if (!info) return null;
+  const agent = getAgentMap().get(agentId);
+  if (!agent) return null;
 
-  const filePath = path.join(BMAD_RULES_ROOT, info.module, "agents", info.file);
+  const absRoot = path.resolve(loadConfig().bmadRoot);
+  const filePath = path.join(absRoot, agent.mdcPath);
 
   try {
     return fs.readFileSync(filePath, "utf-8");
