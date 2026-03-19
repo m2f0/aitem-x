@@ -98,6 +98,13 @@ O projeto utiliza o **BMAD Method** como framework de agentes, integrando-se nat
 - **Checkpoint de sessao**: historico preservado mesmo em reinicios inesperados
 - **Memoria compartilhada**: `_project.md` injetado em todos os agentes como contexto global
 
+### Portabilidade e Instalacao (v0.9)
+- **Discovery dinamico**: detecta agentes BMAD automaticamente via CSV/YAML — sem hardcode
+- **Cross-platform**: funciona em Windows, macOS e Linux
+- **Wizard de setup**: `npm run setup` guia em 6 passos (descobre BMAD, verifica Cursor CLI, configura projeto)
+- **Health gate**: se nao configurado, redireciona para `/setup` com status visual do sistema
+- **Config flexivel**: `aiteam.config.json` local + `AITEAM_BMAD_ROOT` para instancias externas/CI
+
 ---
 
 ## Stack Tecnologico
@@ -111,7 +118,6 @@ O projeto utiliza o **BMAD Method** como framework de agentes, integrando-se nat
 | Fonte | VT323 (Google Fonts) | — |
 | Backend | Next.js API Routes + SSE | — |
 | Busca | MiniSearch (BM25) | — |
-| Testes | Vitest | — |
 | Agentes | Cursor Agent CLI | latest |
 | Parsing | yaml (npm) | 2.8.x |
 | Framework de Agentes | BMAD Method | — |
@@ -122,36 +128,45 @@ O projeto utiliza o **BMAD Method** como framework de agentes, integrando-se nat
 
 ### Pre-requisitos
 
-- **Node.js** >= 18.0
-- **npm** >= 9.0
-- **Cursor Agent CLI** instalado (para interacao com agentes)
-- **Windows 10/11** (testado; outros SOs podem funcionar com ajustes no path do CLI)
+| Requisito | Obrigatorio | Notas |
+|-----------|-------------|-------|
+| Node.js >= 18 | Sim | `node --version` |
+| BMAD Framework | Sim | Ver [Guia de Instalacao](docs/installation-guide.md) |
+| Cursor IDE | Sim | Gera o Cursor Agent CLI na primeira abertura |
+| Git | Sim | — |
+
+> **Plataformas suportadas:** Windows 10/11, macOS, Linux
 
 ### Instalacao
 
 ```bash
-# Clonar o repositorio
+# 1. Clonar o repositorio
 git clone https://github.com/INOSX/AITeam.git
 cd AITeam
 
-# Instalar dependencias
+# 2. Instalar dependencias
 npm install
 
-# Iniciar o servidor de desenvolvimento
+# 3. Executar o wizard de configuracao
+npm run setup
+
+# 4. Iniciar o servidor de desenvolvimento
 npm run dev
 ```
 
 O painel estara disponivel em **http://localhost:3000**.
 
+> Se o setup nao foi concluido, o sistema redireciona para `http://localhost:3000/setup` com instrucoes.
+
 ### Scripts Disponiveis
 
 | Comando | Descricao |
 |---------|-----------|
+| `npm run setup` | **Wizard interativo de configuracao** (primeira instalacao) |
 | `npm run dev` | Inicia o servidor de desenvolvimento (porta 3000) |
 | `npm run build` | Gera o build de producao |
 | `npm run start` | Inicia o servidor de producao |
 | `npm run lint` | Executa o linter (ESLint) |
-| `npx vitest run` | Executa os testes unitarios |
 
 ### Scripts Utilitarios
 
@@ -188,16 +203,19 @@ AITeam/
 │   │   │   └── stream/route.ts   # GET: SSE de mudancas de sessao
 │   │   ├── sprint/route.ts       # GET/POST: status do sprint
 │   │   └── workflows/route.ts    # GET: workflows disponiveis
+│   ├── setup/
+│   │   ├── page.tsx              # Pagina de setup/status do sistema
+│   │   └── SetupRefreshButton.tsx # Botao de re-verificacao (client component)
 │   ├── globals.css               # Design system pixel art (800+ linhas)
 │   ├── layout.tsx                # Root layout (VT323, pt-BR)
 │   ├── error.tsx                 # Error boundary
-│   └── page.tsx                  # Pagina principal
+│   └── page.tsx                  # Pagina principal (health gate)
 │
 ├── components/                   # Componentes React
 │   ├── rooms/                    # Salas do escritorio virtual
-│   │   ├── ConferenceRoom.tsx    # Sala de conferencia adaptativa
-│   │   ├── JarvisOffice.tsx      # Escritorio do Jarvis
-│   │   └── Kitchen.tsx           # Cozinha
+│   │   ├── ConferenceRoom.tsx
+│   │   ├── JarvisOffice.tsx
+│   │   └── Kitchen.tsx
 │   ├── AgentsProvider.tsx        # Context Provider global
 │   ├── CommandPopup.tsx          # Popup multi-agente
 │   ├── FilterContext.tsx         # Context de filtros (status + modulo)
@@ -207,18 +225,18 @@ AITeam/
 │   ├── MemoryVault.tsx           # Dashboard do Memory Vault (modal)
 │   ├── ModelBar.tsx              # Barra de selecao de modelo e filtros
 │   ├── PixelAvatar.tsx           # Avatar SVG pixel art
-│   ├── QuestLog.tsx              # Log de quests/tarefas
 │   ├── SpeechBubbleOverlay.tsx   # Sistema de chat overlay
 │   ├── ThinkingBubble.tsx        # Indicador de pensamento animado
 │   ├── WorkspaceCell.tsx         # Celula de workspace individual
 │   └── WorkspaceGrid.tsx         # Grid de workspaces
 │
 ├── lib/                          # Logica de negocio e utilitarios
+│   ├── aiteam-config.ts          # Config loader (env var > arquivo > defaults)
+│   ├── health.ts                 # Health check: BMAD, Cursor CLI, config
 │   ├── bmad/                     # Integracao BMAD
+│   │   ├── discovery.ts          # Scanner dinamico BMAD + deteccao Cursor CLI
 │   │   ├── agent-mapping.ts      # Mapeamento BmadAgent -> Agent
 │   │   ├── chat-sessions.ts      # Persistencia de sessoes de chat
-│   │   ├── cursor-agent.ts       # resolveCursorAgent() + getAgentEnv()
-│   │   ├── memory-bank.ts        # Memory bank por agente (legado)
 │   │   ├── parse-agents.ts       # Parser do agent-manifest.csv
 │   │   ├── parse-config.ts       # Parser do config.yaml
 │   │   ├── parse-persona.ts      # Parser de persona (.mdc)
@@ -231,14 +249,8 @@ AITeam/
 │   │   ├── session.ts            # Ciclo de vida de sessao (sleep/recover)
 │   │   ├── types.ts              # Tipos do sistema de memoria
 │   │   └── vault.ts              # CRUD do vault estruturado
-│   ├── types.ts                  # Tipos TypeScript globais
-│   └── useAgents.ts              # Hook de dashboard
-│
-├── bmad/                         # Configuracao BMAD (dados)
-│   └── _cfg/
-│       ├── agent-manifest.csv    # Manifesto de agentes
-│       ├── config.yaml           # Configuracao global
-│       └── agents/               # Definicoes individuais (.yaml/.mdc)
+│   ├── model-config.ts           # Opcoes de modelos LLM disponiveis
+│   └── types.ts                  # Tipos TypeScript globais
 │
 ├── .memory/                      # Memory Bank (persistente, gitignored)
 │   ├── _project.md               # Contexto global — injetado em todos agentes
@@ -248,6 +260,7 @@ AITeam/
 │
 ├── docs/                         # Documentacao do projeto
 │   ├── screenshots/              # Screenshots da interface
+│   ├── installation-guide.md     # Guia completo de instalacao
 │   ├── architecture.md           # Arquitetura do sistema
 │   ├── api-reference.md          # Referencia completa da API
 │   ├── developer-guide.md        # Guia do desenvolvedor
@@ -258,16 +271,17 @@ AITeam/
 │   └── sprint-status.yaml        # Status do sprint atual
 │
 ├── scripts/                      # Scripts utilitarios
+│   ├── setup.mjs                 # Wizard de configuracao interativo (6 passos)
 │   ├── extract-memories.mjs      # Extracao em lote via LLM
 │   └── import-conversations.mjs  # Importacao de historico para o vault
 │
+├── aiteam.config.example.json    # Exemplo de configuracao (referencia)
 ├── .cursor/                      # Regras e skills do Cursor IDE
 │   └── rules/bmad/               # Regras BMAD (.mdc): agentes e workflows
 │
 ├── package.json
 ├── tsconfig.json
 ├── next.config.ts
-├── vitest.config.ts
 └── .gitignore
 ```
 
@@ -277,9 +291,10 @@ AITeam/
 
 | Documento | Nivel | Descricao |
 |-----------|-------|-----------|
+| [Guia de Instalacao](docs/installation-guide.md) | Iniciante | Instalacao passo a passo, wizard de setup, solucao de problemas |
 | [Arquitetura](docs/architecture.md) | Tecnico/Arquitetural | Diagramas, fluxos de dados, decisoes de design |
 | [Referencia da API](docs/api-reference.md) | Tecnico | Endpoints, parametros, exemplos de request/response |
-| [Guia do Desenvolvedor](docs/developer-guide.md) | Desenvolvedor | Setup, convencoes, testes, como contribuir |
+| [Guia do Desenvolvedor](docs/developer-guide.md) | Desenvolvedor | Setup, convencoes, como contribuir |
 | [Guia do Usuario](docs/user-guide.md) | Usuario Final | Como usar o painel, interagir com agentes, Memory Vault |
 | [Sistema de Memoria (tecnico)](docs/memory-system.md) | Tecnico/Conceitual | Arquitetura em camadas do sistema de memoria |
 | [Guia de Memoria (funcional)](docs/memory-system-guide.md) | Usuario Final | Como usar o Memory Vault, estudos de caso, boas praticas |
@@ -289,7 +304,7 @@ AITeam/
 
 ## Agentes BMAD
 
-O sistema integra 14 agentes do BMAD Method, cada um com persona e especialidade propria:
+O sistema descobre agentes automaticamente a partir do `bmad/_cfg/agent-manifest.csv`. A instalacao padrao inclui 14 agentes:
 
 | Persona | Papel | Modulo |
 |---------|-------|--------|
@@ -302,7 +317,7 @@ O sistema integra 14 agentes do BMAD Method, cada um com persona e especialidade
 | **Bob** | Scrum Master — sprint planning e revisao de codigo | bmm |
 | **Amelia** | Developer — implementacao de stories e features | bmm |
 | **Murat** | Test Architect — estrategia e design de testes | bmm |
-| **paige** | Tech Writer — documentacao tecnica e knowledge | bmm |
+| **Paige** | Tech Writer — documentacao tecnica e knowledge | bmm |
 | **Cloud Dragonborn** | Game Architect — arquitetura e sistemas de jogo | bmgd |
 | **Samus Shepard** | Game Designer — GDD, narrativa e design de jogo | bmgd |
 | **Link Freeman** | Game Developer — implementacao de jogo | bmgd |
@@ -312,17 +327,25 @@ O sistema integra 14 agentes do BMAD Method, cada um com persona e especialidade
 
 ---
 
-## Variaveis de Ambiente
+## Configuracao
 
-Crie um arquivo `.env.local` na raiz (opcional):
+O AITEAM-X usa um arquivo `aiteam.config.json` local (gitignored) gerado pelo `npm run setup`. Para configuracao avancada, crie um `.env.local`:
 
 ```env
+# Caminho alternativo para a instalacao BMAD
+# Util para: BMAD em outro diretorio, CI/CD, multiplos projetos
+AITEAM_BMAD_ROOT=/caminho/para/seu/projeto-bmad
+
 # Sobrescreve o diretorio de memoria (util para testes)
 MEMORY_DIR_OVERRIDE=/caminho/customizado/.memory
-
-# Nenhuma outra variavel obrigatoria no momento.
-# O sistema usa o Cursor Agent CLI instalado localmente.
 ```
+
+**Prioridade de configuracao para `bmadRoot`:**
+```
+AITEAM_BMAD_ROOT (env var)  >  aiteam.config.json  >  "./" (padrao)
+```
+
+Consulte o [Guia de Instalacao](docs/installation-guide.md) para todos os cenarios de configuracao.
 
 ---
 
@@ -331,8 +354,7 @@ MEMORY_DIR_OVERRIDE=/caminho/customizado/.memory
 1. Crie uma branch a partir de `develop`
 2. Faca suas alteracoes seguindo as convencoes do projeto
 3. Certifique-se de que `npm run lint` e `npm run build` passam
-4. Execute `npx vitest run` para garantir que os testes passam
-5. Abra um Pull Request para `develop`
+4. Abra um Pull Request para `develop`
 
 Consulte o [Guia do Desenvolvedor](docs/developer-guide.md) para detalhes.
 
