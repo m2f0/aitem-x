@@ -140,6 +140,22 @@ O projeto utiliza o **BMAD Method** como framework de agentes, integrando-se nat
 
 ### Instalacao
 
+**Opcao 1 — Um comando (recomendado):**
+
+```bash
+npx aiteam-x@latest
+```
+
+Cria o projeto no diretorio atual (deve estar vazio). Ou especifique o nome da pasta:
+
+```bash
+npx aiteam-x@latest meu-projeto
+```
+
+O comando baixa o template, instala dependencias, executa o wizard de configuracao e inicia o servidor automaticamente.
+
+**Opcao 2 — Instalacao manual:**
+
 ```bash
 # 1. Clonar o repositorio
 git clone https://github.com/INOSX/AITeam.git
@@ -148,7 +164,10 @@ cd AITeam
 # 2. Instalar dependencias
 npm install
 
-# 3. Iniciar o servidor de desenvolvimento
+# 3. Executar wizard de configuracao
+npm run setup
+
+# 4. Iniciar o servidor de desenvolvimento
 npm run dev
 ```
 

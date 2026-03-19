@@ -66,6 +66,22 @@ O AITEAM-X usa o Cursor Agent CLI para executar os agentes. Ele é instalado aut
 
 ## 2. Instalação rápida
 
+### Opção A — Um comando (recomendado)
+
+```bash
+npx aiteam-x@latest
+```
+
+Cria o projeto no diretório atual (deve estar vazio). Para criar em uma pasta específica:
+
+```bash
+npx aiteam-x@latest meu-projeto
+```
+
+O comando baixa o template, instala dependências, executa o wizard de setup e inicia o servidor automaticamente.
+
+### Opção B — Instalação manual
+
 ```bash
 # 1. Clone o repositório
 git clone https://github.com/INOSX/AITeam.git
