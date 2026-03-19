@@ -101,6 +101,22 @@ export function BottomBar({ sprint }: BottomBarProps) {
           {done}/{total} <span className="sprint-journey__pct">{percent}%</span>
         </span>
       </div>
+
+      <div className="bottom-bar__credits">
+        <span className="bottom-bar__credits-powered">
+          Powered by{" "}
+          <a href="https://inosx.com" target="_blank" rel="noopener noreferrer" className="bottom-bar__credits-link">INOSX</a>
+          {" "}·{" "}
+          <a href="https://github.com/bmad-method" target="_blank" rel="noopener noreferrer" className="bottom-bar__credits-link">BMAD Method</a>
+        </span>
+        <span className="bottom-bar__credits-sep">|</span>
+        <span className="bottom-bar__credits-thanks">
+          Inspirado por{" "}
+          <span className="bottom-bar__credits-project">ClawValt</span>
+          {" "}&amp;{" "}
+          <span className="bottom-bar__credits-project">OpenClaw</span>
+        </span>
+      </div>
     </footer>
   );
 }

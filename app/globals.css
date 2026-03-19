@@ -585,6 +585,36 @@ body {
   font-weight: bold;
 }
 
+/* Bottom Bar — Credits */
+.bottom-bar__credits {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 0.65rem;
+  color: var(--color-text-muted, #555);
+  white-space: nowrap;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+}
+
+.bottom-bar__credits-powered { opacity: 0.75; }
+.bottom-bar__credits-sep { opacity: 0.35; }
+.bottom-bar__credits-thanks { opacity: 0.6; }
+
+.bottom-bar__credits-link {
+  color: var(--color-accent-green, #00ff88);
+  text-decoration: none;
+  opacity: 0.8;
+  transition: opacity 0.15s;
+}
+.bottom-bar__credits-link:hover { opacity: 1; }
+
+.bottom-bar__credits-project {
+  color: var(--color-text-muted, #666);
+  font-style: italic;
+}
+
 @keyframes party-walk {
   0% { transform: translateY(0); }
   50% { transform: translateY(-2px); }
