@@ -129,7 +129,7 @@ async function main() {
     const n = empty ? 2 : 3;
 
     console.log(C.bold(`${n}. Instalando dependências...`));
-    execSync("npm install", { stdio: "inherit", cwd: absTarget });
+    execSync("npm install --legacy-peer-deps", { stdio: "inherit", cwd: absTarget });
     console.log(C.green("   ✓ Dependências instaladas\n"));
 
     console.log(C.bold(`${n + 1}. Executando wizard de configuração...`));
