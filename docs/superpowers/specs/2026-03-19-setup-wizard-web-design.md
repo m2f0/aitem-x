@@ -30,8 +30,8 @@ Coexiste com `scripts/setup.mjs` (CLI) — ambos escrevem `aiteam.config.json`.
 
 | Arquivo | Mudança |
 |---------|---------|
-| `app/setup/page.tsx` | Roda `setupDiscovery()` server-side, passa resultado para `<SetupWizard>` |
-| `app/setup/SetupRefreshButton.tsx` | Removido — substituído pelo `router.refresh()` interno do wizard |
+| `app/setup/page.tsx` | Reescrito: roda `setupDiscovery()` server-side, passa resultado para `<SetupWizard>`; remove import de `SetupRefreshButton` |
+| `app/setup/SetupRefreshButton.tsx` | Deletado — substituído pelo `router.refresh()` interno do wizard |
 | `app/globals.css` | Estilos e animações do wizard |
 
 ### Fluxo de dados
@@ -62,11 +62,15 @@ Sem API routes extras, sem SSE, sem processos filho.
 ### Tipo de retorno
 
 ```ts
+// BmadModule = "core" | "bmm" | "bmgd" | "bmb" (de lib/types.ts)
+// discoverBmad() retorna agents com module: string — setupDiscovery() filtra
+// e valida cada string contra o union, descartando módulos desconhecidos.
+
 interface SetupDiscovery {
   // BMAD
   bmadFound: boolean;
   bmadRoot: string;                              // detectado ou default "./"
-  agents: { id: string; module: BmadModule }[]; // agentes encontrados
+  agents: { id: string; module: BmadModule }[]; // apenas módulos válidos
 
   // Cursor CLI
   cursorCliFound: boolean;
@@ -87,6 +91,8 @@ interface SetupDiscovery {
   };
 }
 ```
+
+**Nota sobre tipos:** `discoverBmad()` retorna `agent.module` como `string`. `setupDiscovery()` faz a narrowing: filtra os agentes cujo `module` está na lista `["core","bmm","bmgd","bmb"]` e faz cast para `BmadModule`. Agentes com módulo desconhecido são descartados silenciosamente. O campo `locations` é passado para `saveSetupConfig` como `Record<BmadModule, Location>` — o Server Action faz o merge com `existingConfig.locations` (que é `Record<string, Location>` em `lib/aiteam-config.ts`) e escreve diretamente no arquivo, sem depender do tipo estrito.
 
 ### Lógica de resolução de valores
 
@@ -115,7 +121,9 @@ Reutiliza `discoverBmad()` de `lib/bmad/discovery.ts` para BMAD e Cursor CLI.
 
 ### Fase 1 — Detecção
 
-Roda automaticamente ao montar o componente. Cada item da lista aparece com delay escalonado (CSS `animation-delay`), simulando um scan:
+**Importante:** todos os dados de detecção são computados server-side em `setupDiscovery()` e passados como props estáticas para `SetupWizard`. Não há fetch client-side nem API route — a Fase 1 é puramente uma **animação CSS de revelação progressiva** dos dados já disponíveis. O efeito de "scan" é cosmético: os itens aparecem com delay escalonado para simular que o sistema está sendo varrido, mas os dados já chegaram completos no HTML.
+
+Cada item da lista aparece com delay escalonado (CSS `animation-delay`):
 
 ```
 ⟳ Escaneando projeto...
@@ -155,7 +163,13 @@ Formulário com todos os valores resolvidos pré-preenchidos. Editável. Transi�
 ```
 
 "Aplicar tudo" → Server Action → flash de sucesso → `router.refresh()`.
+`router.refresh()` faz o Server Component `app/setup/page.tsx` re-executar. Como `saveSetupConfig` gravou `setupComplete: true`, a guard existente (`if (health.setupComplete) redirect("/")`) cuida do redirect para `/` — o componente wizard não precisa implementar redirect próprio.
+
 "Passo a passo" → avança para Fase 3.
+
+**Estado de erro:** se `saveSetupConfig` retornar `{ ok: false, error }`, o wizard exibe a mensagem de erro inline abaixo dos botões (texto vermelho com ícone `✗`). Os botões ficam habilitados novamente para nova tentativa. Não há toast ou redirect em caso de erro.
+
+**Campo bmadRoot alterado:** se o usuário editar `bmadRoot` no formulário, exibir um aviso visual (`⚠ Alterar bmadRoot pode afetar a contagem de agentes exibida acima`). Não re-executar discovery client-side — o wizard salva o valor digitado e o próximo carregamento de página refletirá a nova detecção.
 
 ### Fase 3 — Passo a passo (opcional)
 
@@ -194,6 +208,17 @@ Etapas:
 
 Tudo CSS puro. `steps()` usado em efeitos pixel-art. Sem bibliotecas JS de animação.
 
+**`prefers-reduced-motion`:** todas as animações ficam desabilitadas via:
+```css
+@media (prefers-reduced-motion: reduce) {
+  .setup-wizard * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+```
+Os itens da Fase 1 aparecem instantaneamente (sem delay), as transições entre fases são imediatas, e o botão aparece sem fade. Funcionalidade preservada; apenas o efeito visual é removido.
+
 ---
 
 ## `app/actions/setup-save.ts`
@@ -211,11 +236,13 @@ export async function saveSetupConfig(data: {
 ```
 
 **Comportamento:**
-- Lê config existente (se houver) para preservar campos não editados
+- Lê `aiteam.config.json` existente diretamente via `fs.readFileSync` (não via `loadConfig()`)
 - Merge com `data` + `setupComplete: true`
-- Escreve `aiteam.config.json` via `saveConfig()` de `lib/aiteam-config.ts`
+- Escreve `aiteam.config.json` via `fs.writeFileSync` (não via `saveConfig()`)
 - Cria `.memory/_project.md` com template básico se arquivo não existir
 - Retorna `{ ok: true }` ou `{ ok: false, error: mensagem }`
+
+**Por que não usar `saveConfig()`:** `saveConfig()` foi projetada para uso pelo CLI (`scripts/setup.mjs`) quando o servidor não está rodando. Ela limpa o cache de módulo `_cache` do processo atual, mas em produção (worker pool) esse clear não propaga para outros workers. Para evitar ambiguidade, o Server Action acessa o sistema de arquivos diretamente — o `loadConfig()` nas requests subsequentes (após `router.refresh()`) fará fresh read do arquivo gravado.
 
 ---
 
@@ -223,7 +250,7 @@ export async function saveSetupConfig(data: {
 
 - `scripts/setup.mjs` — CLI continua funcionando independentemente
 - `lib/health.ts` — health gate do `app/page.tsx` não é alterado
-- `lib/aiteam-config.ts` — `saveConfig()` reutilizado pelo Server Action
+- `lib/aiteam-config.ts` — `loadConfig()` continua sendo usado pelo restante do app; o Server Action acessa o arquivo diretamente (não via `saveConfig()`)
 - `lib/bmad/discovery.ts` — `discoverBmad()` reutilizado pelo `setupDiscovery()`
 
 ---
