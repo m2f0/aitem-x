@@ -293,7 +293,7 @@ async function main() {
   console.log(`  BMAD:     ${C.cyan(path.resolve(bmadRoot))} (v${discovery.bmadVersion})`);
   console.log(`  Agentes:  ${C.cyan(String(discovery.agents.length))}`);
   console.log(`  Cursor:   ${cursor.found ? C.green("✓ encontrado") : C.yellow("⚠ não encontrado (instale depois)")}`);
-  console.log("\n  Inicie o servidor com: " + C.cyan("npm run dev") + "\n");
+  console.log("\n  Inicie o servidor com: " + C.cyan("npm run aiteam") + "\n");
 
   rl.close();
 }

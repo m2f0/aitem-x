@@ -63,7 +63,11 @@ function mergePackageJson(templatePath, targetPath) {
   console.log(C.dim("     package.json mesclado (deps + scripts adicionados)"));
 }
 
-function copyMerge(src, dest) {
+// Directories that are AITeam's internal code and should always be updated.
+// User customizations live in components/, public/, bmad/, .memory/ — those are preserved.
+const ALWAYS_UPDATE_DIRS = new Set(["lib", "app", "scripts"]);
+
+function copyMerge(src, dest, forceOverwrite = false) {
   const entries = fs.readdirSync(src, { withFileTypes: true });
   for (const entry of entries) {
     if (entry.name === ".git") continue;
@@ -72,10 +76,15 @@ function copyMerge(src, dest) {
     const destPath = path.join(dest, entry.name);
     if (entry.isDirectory()) {
       fs.mkdirSync(destPath, { recursive: true });
-      copyMerge(srcPath, destPath);
+      // Force overwrite inside AITeam's internal directories
+      copyMerge(srcPath, destPath, forceOverwrite || ALWAYS_UPDATE_DIRS.has(entry.name));
     } else if (entry.name === "package.json" && fs.existsSync(destPath)) {
       mergePackageJson(srcPath, destPath);
-    } else if (!fs.existsSync(destPath)) {
+    } else if (entry.name === "tsconfig.json" && fs.existsSync(destPath)) {
+      // Next.js requires its own tsconfig (path aliases @/* → ./*); always overwrite
+      fs.copyFileSync(srcPath, destPath);
+      console.log(C.dim("     tsconfig.json atualizado (necessário para o Next.js)"));
+    } else if (forceOverwrite || !fs.existsSync(destPath)) {
       fs.copyFileSync(srcPath, destPath);
     }
   }
@@ -129,7 +138,7 @@ async function main() {
     const n = empty ? 2 : 3;
 
     console.log(C.bold(`${n}. Instalando dependências...`));
-    execSync("npm install", { stdio: "inherit", cwd: absTarget });
+    execSync("npm install --legacy-peer-deps", { stdio: "inherit", cwd: absTarget });
     console.log(C.green("   ✓ Dependências instaladas\n"));
 
     console.log(C.bold(`${n + 1}. Executando wizard de configuração...`));
@@ -139,7 +148,7 @@ async function main() {
     console.log(C.bold(`${n + 2}. Iniciando servidor de desenvolvimento...`));
     console.log(C.dim("   Acesse http://localhost:3000 quando estiver pronto.\n"));
 
-    const child = spawn("npm", ["run", "dev"], {
+    const child = spawn("npm", ["run", "aiteam"], {
       stdio: "inherit",
       cwd: absTarget,
       shell: true,

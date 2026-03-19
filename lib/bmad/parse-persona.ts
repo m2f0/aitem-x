@@ -1,15 +1,31 @@
 import fs from "fs";
 import path from "path";
 import { loadConfig } from "@/lib/aiteam-config";
-import { discoverBmad, type DiscoveredAgent } from "./discovery";
+import { resolveAgentMdcPath, type DiscoveredAgent } from "./discovery";
+import { parseAgentManifest } from "@/lib/bmad/parse-agents";
 
 let _agentMapCache: Map<string, DiscoveredAgent> | null = null;
 
 function getAgentMap(): Map<string, DiscoveredAgent> {
   if (_agentMapCache) return _agentMapCache;
-  const { agents } = discoverBmad(loadConfig().bmadRoot);
-  _agentMapCache = new Map(agents.map((a) => [a.id, a]));
-  return _agentMapCache;
+  try {
+    const agents = parseAgentManifest();
+    if (agents.length === 0) return new Map(); // don't cache — allow retry
+    const entries: [string, DiscoveredAgent][] = [];
+    for (const a of agents) {
+      const id = (a.name ?? "").trim();
+      if (!id) continue;
+      // If path is absent (BMAD v6+ CSV format), derive it from module + id
+      const csvPath = a.path || `bmad/${a.module}/agents/${id}.md`;
+      const mdcPath = resolveAgentMdcPath(csvPath);
+      entries.push([id, { id, name: a.displayName, module: a.module, csvPath, mdcPath } satisfies DiscoveredAgent]);
+    }
+    if (entries.length === 0) return new Map(); // don't cache — allow retry
+    _agentMapCache = new Map(entries);
+  } catch {
+    return new Map(); // don't cache on error — allow retry
+  }
+  return _agentMapCache ?? new Map();
 }
 
 /** Exposed for testing and config reloads — clears module cache. */
@@ -48,42 +64,61 @@ function extractXmlAttr(content: string, tag: string, attr: string): string {
   return match?.[1]?.trim() ?? "";
 }
 
+/**
+ * Tries to read the agent MDC/MD file from multiple candidate paths.
+ * Handles both BMAD v5 (.cursor/rules/bmad/…) and v6 (bmad/…) structures.
+ */
+function readAgentFile(absRoot: string, agent: DiscoveredAgent): string | null {
+  const candidates = [
+    path.join(absRoot, agent.mdcPath),
+    path.join(absRoot, agent.csvPath),
+    path.join(absRoot, agent.csvPath.replace(/\.md$/, ".mdc")),
+    path.join(absRoot, agent.csvPath.replace(/\.mdc$/, ".md")),
+  ];
+  for (const p of candidates) {
+    try {
+      return fs.readFileSync(p, "utf-8");
+    } catch { /* try next */ }
+  }
+  console.error(`[parse-persona] MDC not found for "${agent.id}" — tried: ${candidates.join(", ")}`);
+  return null;
+}
+
 export function parseAgentPersona(agentId: string): AgentPersona | null {
-  const agent = getAgentMap().get(agentId);
-  if (!agent) return null;
-
-  const absRoot = path.resolve(loadConfig().bmadRoot);
-  const filePath = path.join(absRoot, agent.mdcPath);
-
-  try {
-    const content = fs.readFileSync(filePath, "utf-8");
-
-    const persona: AgentPersona = {
-      agentId,
-      name: extractXmlAttr(content, "agent", "name") || agentId,
-      title: extractXmlAttr(content, "agent", "title") || "Agent",
-      icon: extractXmlAttr(content, "agent", "icon") || "🤖",
-      role: extractXmlTag(content, "role"),
-      identity: extractXmlTag(content, "identity"),
-      communicationStyle: extractXmlTag(content, "communication_style"),
-      principles: extractXmlTag(content, "principles"),
-      menuItems: [],
-    };
-
-    const menuMatch = content.match(/<menu>([\s\S]*?)<\/menu>/i);
-    if (menuMatch) {
-      const items = menuMatch[1].matchAll(
-        /<item\s+cmd="([^"]*)"[^>]*>([^<]*)<\/item>/gi
-      );
-      for (const m of items) {
-        persona.menuItems.push(`${m[1]} - ${m[2]}`);
-      }
-    }
-
-    return persona;
-  } catch {
+  const map = getAgentMap();
+  const agent = map.get(agentId);
+  if (!agent) {
+    console.error(`[parse-persona] agent "${agentId}" not found. Available keys: [${[...map.keys()].join(", ")}]`);
     return null;
   }
+
+  const absRoot = path.resolve(loadConfig().bmadRoot);
+  const content = readAgentFile(absRoot, agent);
+  if (!content) return null;
+
+  const persona: AgentPersona = {
+    agentId,
+    name: extractXmlAttr(content, "agent", "name") || agentId,
+    title: extractXmlAttr(content, "agent", "title") || "Agent",
+    icon: extractXmlAttr(content, "agent", "icon") || "🤖",
+    role: extractXmlTag(content, "role"),
+    identity: extractXmlTag(content, "identity"),
+    communicationStyle: extractXmlTag(content, "communication_style"),
+    principles: extractXmlTag(content, "principles"),
+    menuItems: [],
+  };
+
+  const menuMatch = content.match(/<menu>([\s\S]*?)<\/menu>/i);
+  if (menuMatch) {
+    const items = menuMatch[1].matchAll(
+      /<item\s+cmd="([^"]*)"[^>]*>([^<]*)<\/item>/gi
+    );
+    for (const m of items) {
+      persona.menuItems.push(`${m[1]} - ${m[2]}`);
+    }
+  }
+
+  return persona;
 }
 
 export function parseModuleConfig(module: string): BmadModuleConfig {
@@ -121,13 +156,7 @@ export function getAgentMdcContent(agentId: string): string | null {
   if (!agent) return null;
 
   const absRoot = path.resolve(loadConfig().bmadRoot);
-  const filePath = path.join(absRoot, agent.mdcPath);
-
-  try {
-    return fs.readFileSync(filePath, "utf-8");
-  } catch {
-    return null;
-  }
+  return readAgentFile(absRoot, agent);
 }
 
 export function buildSystemPrompt(
