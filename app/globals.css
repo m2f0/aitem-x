@@ -4051,6 +4051,15 @@ body {
   color: var(--color-accent-green, #00ff88);
 }
 
+/* Mensagem de sucesso inline */
+.wizard-success-msg {
+  font-family: var(--font-pixel);
+  color: var(--color-accent-green, #00ff88);
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+  letter-spacing: 0.05em;
+}
+
 /* Botão de sucesso com flash */
 .wizard-btn--success {
   background: transparent !important;

@@ -3,6 +3,7 @@
 import fs from "fs";
 import path from "path";
 import type { BmadModule, Location } from "@/lib/types";
+import { _resetConfigCache } from "@/lib/aiteam-config";
 
 interface SaveSetupInput {
   bmadRoot: string;
@@ -39,6 +40,9 @@ export async function saveSetupConfig(
     };
 
     fs.writeFileSync(configPath, JSON.stringify(newConfig, null, 2), "utf-8");
+
+    // Invalida cache de módulo para checkHealth() ler o novo setupComplete
+    _resetConfigCache();
 
     // Cria .memory/_project.md se não existir
     const memoryDir = path.resolve(process.cwd(), ".memory");

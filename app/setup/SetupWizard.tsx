@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import type { BmadModule, Location } from "@/lib/types";
 import type { SetupDiscovery } from "@/lib/setup-discovery";
 import { saveSetupConfig } from "@/app/actions/setup-save";
@@ -64,8 +65,8 @@ export function SetupWizard({ data }: { data: SetupDiscovery }) {
       const result = await saveSetupConfig(form);
       if (result.ok) {
         setSuccess(true);
-        // Aguarda animação de sucesso antes de refresh
-        setTimeout(() => router.refresh(), 800);
+        // Aguarda animação de sucesso antes de navegar
+        setTimeout(() => router.push("/"), 800);
       } else {
         setError(result.error ?? "Erro desconhecido");
       }
@@ -301,18 +302,27 @@ function ReviewPhase({
 
       {error && <p className="wizard-error">✗ {error}</p>}
 
-      <div className="wizard-actions">
-        <button
-          className={`wizard-btn wizard-btn--primary ${success ? "wizard-btn--success" : ""}`}
-          onClick={onSave}
-          disabled={isPending || success}
-        >
-          {success ? "✓ Salvo!" : isPending ? "Salvando..." : "⚡ Aplicar tudo"}
-        </button>
-        <button className="wizard-btn wizard-btn--secondary" onClick={onSteps}>
-          Passo a passo ›
-        </button>
-      </div>
+      {success ? (
+        <div className="wizard-actions">
+          <p className="wizard-success-msg">✓ Configuração salva!</p>
+          <Link href="/" className="wizard-btn wizard-btn--primary wizard-btn--fadein">
+            → Acessar AITeam
+          </Link>
+        </div>
+      ) : (
+        <div className="wizard-actions">
+          <button
+            className="wizard-btn wizard-btn--primary"
+            onClick={onSave}
+            disabled={isPending}
+          >
+            {isPending ? "Salvando..." : "⚡ Aplicar tudo"}
+          </button>
+          <button className="wizard-btn wizard-btn--secondary" onClick={onSteps}>
+            Passo a passo ›
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -493,30 +503,39 @@ function StepsPhase({
 
       {error && <p className="wizard-error">✗ {error}</p>}
 
-      <div className="wizard-actions">
-        <button
-          className="wizard-btn wizard-btn--secondary"
-          onClick={() => (step === 0 ? onBack() : setStep((s) => s - 1))}
-        >
-          ‹ Voltar
-        </button>
-        {isLast ? (
+      {success ? (
+        <div className="wizard-actions">
+          <p className="wizard-success-msg">✓ Configuração salva!</p>
+          <Link href="/" className="wizard-btn wizard-btn--primary wizard-btn--fadein">
+            → Acessar AITeam
+          </Link>
+        </div>
+      ) : (
+        <div className="wizard-actions">
           <button
-            className={`wizard-btn wizard-btn--primary ${success ? "wizard-btn--success" : ""}`}
-            onClick={onSave}
-            disabled={isPending || success}
+            className="wizard-btn wizard-btn--secondary"
+            onClick={() => (step === 0 ? onBack() : setStep((s) => s - 1))}
           >
-            {success ? "✓ Salvo!" : isPending ? "Salvando..." : "Salvar"}
+            ‹ Voltar
           </button>
-        ) : (
-          <button
-            className="wizard-btn wizard-btn--primary"
-            onClick={() => setStep((s) => s + 1)}
-          >
-            Próximo ›
-          </button>
-        )}
-      </div>
+          {isLast ? (
+            <button
+              className="wizard-btn wizard-btn--primary"
+              onClick={onSave}
+              disabled={isPending}
+            >
+              {isPending ? "Salvando..." : "Salvar"}
+            </button>
+          ) : (
+            <button
+              className="wizard-btn wizard-btn--primary"
+              onClick={() => setStep((s) => s + 1)}
+            >
+              Próximo ›
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
