@@ -35,10 +35,14 @@ Thumbs.db
 docs/session-state.json
 docs/chat-sessions.json
 
-# Memory Vault internals
-.vault/
-.memory/conversations/
-.memory/**/*.bak
+# Memory Bank — todo conteúdo é privado; estrutura preservada via .gitkeep
+.memory/**
+!.memory/.gitkeep
+!.memory/_project.md.example
+!.memory/conversations/
+!.memory/conversations/.gitkeep
+!.memory/.vault/
+!.memory/.vault/.gitkeep
 
 # Cursor
 .cursor/
