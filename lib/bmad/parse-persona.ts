@@ -10,10 +10,13 @@ function getAgentMap(): Map<string, DiscoveredAgent> {
   if (_agentMapCache) return _agentMapCache;
   try {
     const agents = parseAgentManifest();
+    console.log(`[parse-persona] parseAgentManifest returned ${agents.length} agents`);
     if (agents.length === 0) return new Map(); // don't cache — allow retry
     _agentMapCache = new Map(
       agents.map((a) => {
         const id = a.name.trim();
+        const mdcPath = resolveAgentMdcPath(a.path);
+        console.log(`[parse-persona] mapping agent "${id}" csvPath="${a.path}" mdcPath="${mdcPath}"`);
         return [
           id,
           {
@@ -21,12 +24,13 @@ function getAgentMap(): Map<string, DiscoveredAgent> {
             name: a.displayName,
             module: a.module,
             csvPath: a.path,
-            mdcPath: resolveAgentMdcPath(a.path),
+            mdcPath,
           } satisfies DiscoveredAgent,
         ];
       })
     );
-  } catch {
+  } catch (err) {
+    console.error("[parse-persona] parseAgentManifest failed:", err);
     return new Map(); // don't cache on error — allow retry
   }
   return _agentMapCache ?? new Map();
@@ -78,18 +82,31 @@ function readAgentFile(absRoot: string, agent: DiscoveredAgent): string | null {
     path.join(absRoot, agent.csvPath),
     path.join(absRoot, agent.csvPath.replace(/\.md$/, ".mdc")),
     path.join(absRoot, agent.csvPath.replace(/\.mdc$/, ".md")),
-  ];
+    // BMAD v6: csvPath may already be absolute or start with .cursor/
+    agent.csvPath.startsWith("/") || agent.csvPath.startsWith("C:") ? agent.csvPath : null,
+  ].filter(Boolean) as string[];
+  console.log(`[parse-persona] readAgentFile for "${agent.id}" absRoot="${absRoot}" trying ${candidates.length} candidates`);
   for (const p of candidates) {
-    try {
-      return fs.readFileSync(p, "utf-8");
-    } catch { /* try next */ }
+    const exists = fs.existsSync(p);
+    console.log(`[parse-persona]   candidate: "${p}" exists=${exists}`);
+    if (exists) {
+      try {
+        return fs.readFileSync(p, "utf-8");
+      } catch (err) {
+        console.error(`[parse-persona]   read error for "${p}":`, err);
+      }
+    }
   }
   return null;
 }
 
 export function parseAgentPersona(agentId: string): AgentPersona | null {
-  const agent = getAgentMap().get(agentId);
-  if (!agent) return null;
+  const map = getAgentMap();
+  const agent = map.get(agentId);
+  if (!agent) {
+    console.error(`[parse-persona] agent "${agentId}" not found. Available keys: [${[...map.keys()].join(", ")}]`);
+    return null;
+  }
 
   const absRoot = path.resolve(loadConfig().bmadRoot);
   const content = readAgentFile(absRoot, agent);
