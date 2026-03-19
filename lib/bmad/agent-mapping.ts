@@ -1,4 +1,5 @@
-import type { Agent, BmadAgent, BmadModule, Location, SessionState, SprintStatus } from "../types";
+import type { Agent, BmadAgent, Location, SessionState, SprintStatus } from "../types";
+import { loadConfig } from "@/lib/aiteam-config";
 
 const AGENT_WORKFLOW_MAP: Record<string, string[]> = {
   "bmad-master": ["party-mode", "brainstorming"],
@@ -17,29 +18,13 @@ const AGENT_WORKFLOW_MAP: Record<string, string[]> = {
   "game-scrum-master": ["sprint-planning", "create-story"],
 };
 
-const AGENT_DEFAULT_LOCATIONS: Record<string, Location> = {
-  "bmad-master": "office",
-  analyst: "kitchen",
-  pm: "workspace",
-  architect: "office",
-  "ux-designer": "kitchen",
-  sm: "workspace",
-  dev: "office",
-  tea: "office",
-  "tech-writer": "workspace",
-  "bmad-builder": "office",
-  "game-architect": "workspace",
-  "game-designer": "workspace",
-  "game-dev": "office",
-  "game-scrum-master": "workspace",
-};
-
 export function mapAgentsToStatus(
   bmadAgents: BmadAgent[],
   sprint: SprintStatus,
   session?: SessionState | null
 ): Agent[] {
   const statuses = sprint.developmentStatus;
+  const locations = loadConfig().locations;
 
   const totalStories = Object.keys(statuses).filter(
     (k) => !k.startsWith("epic-") && !k.endsWith("-retrospective")
@@ -60,7 +45,8 @@ export function mapAgentsToStatus(
 
   return bmadAgents.map((ba) => {
     const workflows = AGENT_WORKFLOW_MAP[ba.name] ?? [];
-    let location = AGENT_DEFAULT_LOCATIONS[ba.name] ?? "workspace";
+    // Derive location from module (per-module granularity, configured in setup)
+    let location: Location = (locations[ba.module] ?? "workspace") as Location;
 
     if (hasActiveSession && sessionParticipants.has(ba.name)) {
       location = sessionLocation;

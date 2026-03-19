@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { spawn, type ChildProcess } from "child_process";
 import path from "path";
-import fs from "fs";
+import os from "os";
+import { discoverBmad } from "@/lib/bmad/discovery";
+import { loadConfig } from "@/lib/aiteam-config";
 import {
   parseAgentPersona,
   getAgentMdcContent,
@@ -28,46 +30,30 @@ function validateAgentId(id: unknown): id is string {
 
 function validateModelId(id: unknown): boolean {
   if (id === undefined || id === null || id === "") return true; // optional
-  return typeof id === "string" && VALID_MODEL_IDS.has(id);
+  return typeof id === "string" && (VALID_MODEL_IDS as Set<string>).has(id);
 }
 
-function resolveCursorAgent(): { node: string; index: string } {
-  const base = path.join(process.env.LOCALAPPDATA ?? "", "cursor-agent");
-  const versionsDir = path.join(base, "versions");
+let _cursorAgent: { node: string; index: string } | null = null;
 
-  try {
-    const dirs = fs
-      .readdirSync(versionsDir)
-      .filter((d) => /^\d{4}\.\d{1,2}\.\d{1,2}-[a-f0-9]+$/.test(d))
-      .sort((a, b) => {
-        const toNum = (s: string) => {
-          const parts = s.split("-")[0].split(".");
-          return parseInt(parts[0] + parts[1].padStart(2, "0") + parts[2].padStart(2, "0"));
-        };
-        return toNum(b) - toNum(a);
-      });
-
-    if (dirs.length > 0) {
-      const latest = dirs[0];
-      return {
-        node: path.join(versionsDir, latest, "node.exe"),
-        index: path.join(versionsDir, latest, "index.js"),
-      };
-    }
-  } catch { /* fall through */ }
-
-  return {
-    node: path.join(base, "node.exe"),
-    index: path.join(base, "index.js"),
+function getCursorAgent(): { node: string; index: string } {
+  if (_cursorAgent) return _cursorAgent;
+  const discovery = discoverBmad(loadConfig().bmadRoot);
+  _cursorAgent = {
+    node: discovery.cursorCliPath,
+    index: discovery.cursorCliIndexPath,
   };
+  return _cursorAgent;
 }
-
-const CURSOR_AGENT = resolveCursorAgent();
 
 function getAgentEnv() {
+  const compileCache =
+    process.platform === "win32"
+      ? path.join(process.env.LOCALAPPDATA ?? "", "cursor-compile-cache")
+      : path.join(os.homedir(), ".cursor-compile-cache");
+
   return {
     ...process.env,
-    NODE_COMPILE_CACHE: path.join(process.env.LOCALAPPDATA ?? "", "cursor-compile-cache"),
+    NODE_COMPILE_CACHE: compileCache,
     CURSOR_INVOKED_AS: "agent.cmd",
   };
 }
@@ -119,7 +105,7 @@ function handleWorkflowCommand(
 }
 
 function spawnAgentProcess(args: string[]): ChildProcess {
-  return spawn(CURSOR_AGENT.node, [CURSOR_AGENT.index, ...args], {
+  return spawn(getCursorAgent().node, [getCursorAgent().index, ...args], {
     timeout: 300_000,
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
@@ -227,7 +213,7 @@ export async function POST(req: NextRequest) {
         if (!existingChatId) return NextResponse.json({ summary: null });
 
         return new Promise<Response>((resolve) => {
-          const { node, index } = CURSOR_AGENT;
+          const { node, index } = getCursorAgent();
           const args = [
             index,
             "prompt",

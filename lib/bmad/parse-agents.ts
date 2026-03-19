@@ -1,8 +1,11 @@
 import fs from "fs";
 import path from "path";
 import type { BmadAgent, BmadModule } from "../types";
+import { loadConfig } from "@/lib/aiteam-config";
 
-const BMAD_ROOT = path.resolve(process.cwd(), "bmad/_cfg");
+function getCfgRoot(): string {
+  return path.resolve(loadConfig().bmadRoot, "bmad/_cfg");
+}
 
 function parseCSVLine(line: string): string[] {
   const result: string[] = [];
@@ -25,7 +28,7 @@ function parseCSVLine(line: string): string[] {
 }
 
 export function parseAgentManifest(): BmadAgent[] {
-  const filePath = path.join(BMAD_ROOT, "agent-manifest.csv");
+  const filePath = path.join(getCfgRoot(), "agent-manifest.csv");
   const content = fs.readFileSync(filePath, "utf-8");
   const lines = content.split("\n").filter((l) => l.trim());
 
