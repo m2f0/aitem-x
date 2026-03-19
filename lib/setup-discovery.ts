@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 import type { BmadModule, Location } from "@/lib/types";
-import { discoverBmad } from "@/lib/bmad/discovery";
+import { discoverBmad, type DiscoveryResult } from "@/lib/bmad/discovery";
 
 export interface SetupDiscovery {
   bmadFound: boolean;
@@ -47,10 +47,14 @@ export function setupDiscovery(): SetupDiscovery {
   let existingConfig: SetupDiscovery["existingConfig"] = null;
   try {
     const raw = fs.readFileSync(configPath, "utf-8");
-    existingConfig = JSON.parse(raw) as SetupDiscovery["existingConfig"];
-    configExists = true;
+    configExists = true; // file exists on disk
+    try {
+      existingConfig = JSON.parse(raw) as SetupDiscovery["existingConfig"];
+    } catch {
+      // config file exists but is malformed JSON — existingConfig stays null
+    }
   } catch {
-    // sem config ainda
+    // file does not exist
   }
 
   // 2. Determina bmadRoot e descobre BMAD
@@ -58,7 +62,25 @@ export function setupDiscovery(): SetupDiscovery {
     existingConfig?.bmadRoot ??
     process.env.AITEAM_BMAD_ROOT ??
     "./";
-  const discovery = discoverBmad(bmadRoot);
+  let discovery: DiscoveryResult;
+  try {
+    discovery = discoverBmad(bmadRoot);
+  } catch {
+    // filesystem error — treat as BMAD not found
+    discovery = {
+      bmadFound: false,
+      bmadVersion: "",
+      agents: [],
+      modules: [],
+      cursorCliFound: false,
+      cursorCliPath: "",
+      cursorCliIndexPath: "",
+      projectName: "",
+      user: "",
+      language: "pt-br",
+      issues: ["discoverBmad threw an unexpected error"],
+    };
+  }
 
   // 3. Filtra agentes para módulos válidos (narrowing string → BmadModule)
   const agents: { id: string; module: BmadModule }[] = discovery.agents
