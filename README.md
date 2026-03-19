@@ -98,11 +98,12 @@ O projeto utiliza o **BMAD Method** como framework de agentes, integrando-se nat
 - **Checkpoint de sessao**: historico preservado mesmo em reinicios inesperados
 - **Memoria compartilhada**: `_project.md` injetado em todos os agentes como contexto global
 
-### Portabilidade e Instalacao (v0.9)
+### Portabilidade e Instalacao (v1.0)
 - **Discovery dinamico**: detecta agentes BMAD automaticamente via CSV/YAML — sem hardcode
 - **Cross-platform**: funciona em Windows, macOS e Linux
-- **Wizard de setup**: `npm run setup` guia em 6 passos (descobre BMAD, verifica Cursor CLI, configura projeto)
-- **Health gate**: se nao configurado, redireciona para `/setup` com status visual do sistema
+- **Wizard de setup web**: `/setup` no browser — 3 fases animadas: scan da maquina, revisao, configuracao passo a passo
+- **Wizard de setup CLI**: `npm run setup` — alternativa interativa no terminal (6 passos)
+- **Health gate**: se nao configurado, redireciona para `/setup` automaticamente
 - **Config flexivel**: `aiteam.config.json` local + `AITEAM_BMAD_ROOT` para instancias externas/CI
 
 ---
@@ -147,16 +148,15 @@ cd AITeam
 # 2. Instalar dependencias
 npm install
 
-# 3. Executar o wizard de configuracao
-npm run setup
-
-# 4. Iniciar o servidor de desenvolvimento
+# 3. Iniciar o servidor de desenvolvimento
 npm run dev
 ```
 
 O painel estara disponivel em **http://localhost:3000**.
 
-> Se o setup nao foi concluido, o sistema redireciona para `http://localhost:3000/setup` com instrucoes.
+> Se o setup nao foi concluido, o sistema redireciona automaticamente para `http://localhost:3000/setup` — um wizard animado que detecta o ambiente, mostra o que esta pronto e permite configurar tudo pelo browser.
+
+> **Alternativa CLI:** `npm run setup` executa o wizard interativo no terminal.
 
 ### Scripts Disponiveis
 
@@ -203,9 +203,11 @@ AITeam/
 │   │   │   └── stream/route.ts   # GET: SSE de mudancas de sessao
 │   │   ├── sprint/route.ts       # GET/POST: status do sprint
 │   │   └── workflows/route.ts    # GET: workflows disponiveis
+│   ├── actions/
+│   │   └── setup-save.ts         # Server Action: salva aiteam.config.json
 │   ├── setup/
-│   │   ├── page.tsx              # Pagina de setup/status do sistema
-│   │   └── SetupRefreshButton.tsx # Botao de re-verificacao (client component)
+│   │   ├── page.tsx              # Pagina de setup (health gate + Server Component)
+│   │   └── SetupWizard.tsx       # Wizard animado 3 fases (Client Component)
 │   ├── globals.css               # Design system pixel art (800+ linhas)
 │   ├── layout.tsx                # Root layout (VT323, pt-BR)
 │   ├── error.tsx                 # Error boundary
@@ -233,6 +235,7 @@ AITeam/
 ├── lib/                          # Logica de negocio e utilitarios
 │   ├── aiteam-config.ts          # Config loader (env var > arquivo > defaults)
 │   ├── health.ts                 # Health check: BMAD, Cursor CLI, config
+│   ├── setup-discovery.ts        # Discovery ampliado para o wizard web
 │   ├── bmad/                     # Integracao BMAD
 │   │   ├── discovery.ts          # Scanner dinamico BMAD + deteccao Cursor CLI
 │   │   ├── agent-mapping.ts      # Mapeamento BmadAgent -> Agent
