@@ -75,6 +75,10 @@ function copyMerge(src, dest) {
       copyMerge(srcPath, destPath);
     } else if (entry.name === "package.json" && fs.existsSync(destPath)) {
       mergePackageJson(srcPath, destPath);
+    } else if (entry.name === "tsconfig.json" && fs.existsSync(destPath)) {
+      // Next.js requires its own tsconfig (path aliases @/* → ./*); always overwrite
+      fs.copyFileSync(srcPath, destPath);
+      console.log(C.dim("     tsconfig.json atualizado (necessário para o Next.js)"));
     } else if (!fs.existsSync(destPath)) {
       fs.copyFileSync(srcPath, destPath);
     }
