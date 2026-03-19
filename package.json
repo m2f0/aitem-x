@@ -1,7 +1,26 @@
 {
   "name": "aiteam-x",
-  "version": "0.8.0",
-  "private": true,
+  "version": "0.9.0",
+  "description": "Painel pixel art para orquestrar agentes BMAD em tempo real",
+  "keywords": [
+    "bmad",
+    "ai",
+    "agents",
+    "cursor",
+    "dashboard"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/INOSX/AITeam.git"
+  },
+  "license": "UNLICENSED",
+  "private": false,
+  "files": [
+    "scripts/cli.mjs"
+  ],
+  "bin": {
+    "aiteam-x": "./scripts/cli.mjs"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
