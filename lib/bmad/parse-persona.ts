@@ -12,23 +12,19 @@ function getAgentMap(): Map<string, DiscoveredAgent> {
     const agents = parseAgentManifest();
     console.log(`[parse-persona] parseAgentManifest returned ${agents.length} agents`);
     if (agents.length === 0) return new Map(); // don't cache — allow retry
-    _agentMapCache = new Map(
-      agents.map((a) => {
-        const id = a.name.trim();
-        const mdcPath = resolveAgentMdcPath(a.path);
-        console.log(`[parse-persona] mapping agent "${id}" csvPath="${a.path}" mdcPath="${mdcPath}"`);
-        return [
-          id,
-          {
-            id,
-            name: a.displayName,
-            module: a.module,
-            csvPath: a.path,
-            mdcPath,
-          } satisfies DiscoveredAgent,
-        ];
-      })
-    );
+    const entries: [string, DiscoveredAgent][] = [];
+    for (const a of agents) {
+      const id = (a.name ?? "").trim();
+      if (!id || !a.path) {
+        console.log(`[parse-persona] skipping agent "${id}" — missing path`);
+        continue;
+      }
+      const mdcPath = resolveAgentMdcPath(a.path);
+      console.log(`[parse-persona] mapping agent "${id}" csvPath="${a.path}" mdcPath="${mdcPath}"`);
+      entries.push([id, { id, name: a.displayName, module: a.module, csvPath: a.path, mdcPath } satisfies DiscoveredAgent]);
+    }
+    if (entries.length === 0) return new Map(); // don't cache — allow retry
+    _agentMapCache = new Map(entries);
   } catch (err) {
     console.error("[parse-persona] parseAgentManifest failed:", err);
     return new Map(); // don't cache on error — allow retry
