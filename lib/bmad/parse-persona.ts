@@ -10,23 +10,19 @@ function getAgentMap(): Map<string, DiscoveredAgent> {
   if (_agentMapCache) return _agentMapCache;
   try {
     const agents = parseAgentManifest();
-    console.log(`[parse-persona] parseAgentManifest returned ${agents.length} agents`);
     if (agents.length === 0) return new Map(); // don't cache — allow retry
     const entries: [string, DiscoveredAgent][] = [];
     for (const a of agents) {
       const id = (a.name ?? "").trim();
-      if (!id || !a.path) {
-        console.log(`[parse-persona] skipping agent "${id}" — missing path`);
-        continue;
-      }
-      const mdcPath = resolveAgentMdcPath(a.path);
-      console.log(`[parse-persona] mapping agent "${id}" csvPath="${a.path}" mdcPath="${mdcPath}"`);
-      entries.push([id, { id, name: a.displayName, module: a.module, csvPath: a.path, mdcPath } satisfies DiscoveredAgent]);
+      if (!id) continue;
+      // If path is absent (BMAD v6+ CSV format), derive it from module + id
+      const csvPath = a.path || `bmad/${a.module}/agents/${id}.md`;
+      const mdcPath = resolveAgentMdcPath(csvPath);
+      entries.push([id, { id, name: a.displayName, module: a.module, csvPath, mdcPath } satisfies DiscoveredAgent]);
     }
     if (entries.length === 0) return new Map(); // don't cache — allow retry
     _agentMapCache = new Map(entries);
-  } catch (err) {
-    console.error("[parse-persona] parseAgentManifest failed:", err);
+  } catch {
     return new Map(); // don't cache on error — allow retry
   }
   return _agentMapCache ?? new Map();
@@ -78,21 +74,13 @@ function readAgentFile(absRoot: string, agent: DiscoveredAgent): string | null {
     path.join(absRoot, agent.csvPath),
     path.join(absRoot, agent.csvPath.replace(/\.md$/, ".mdc")),
     path.join(absRoot, agent.csvPath.replace(/\.mdc$/, ".md")),
-    // BMAD v6: csvPath may already be absolute or start with .cursor/
-    agent.csvPath.startsWith("/") || agent.csvPath.startsWith("C:") ? agent.csvPath : null,
-  ].filter(Boolean) as string[];
-  console.log(`[parse-persona] readAgentFile for "${agent.id}" absRoot="${absRoot}" trying ${candidates.length} candidates`);
+  ];
   for (const p of candidates) {
-    const exists = fs.existsSync(p);
-    console.log(`[parse-persona]   candidate: "${p}" exists=${exists}`);
-    if (exists) {
-      try {
-        return fs.readFileSync(p, "utf-8");
-      } catch (err) {
-        console.error(`[parse-persona]   read error for "${p}":`, err);
-      }
-    }
+    try {
+      return fs.readFileSync(p, "utf-8");
+    } catch { /* try next */ }
   }
+  console.error(`[parse-persona] MDC not found for "${agent.id}" — tried: ${candidates.join(", ")}`);
   return null;
 }
 
