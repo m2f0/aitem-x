@@ -139,7 +139,7 @@ async function main() {
     console.log(C.bold(`${n + 2}. Iniciando servidor de desenvolvimento...`));
     console.log(C.dim("   Acesse http://localhost:3000 quando estiver pronto.\n"));
 
-    const child = spawn("npm", ["run", "dev"], {
+    const child = spawn("npm", ["run", "aiteam"], {
       stdio: "inherit",
       cwd: absTarget,
       shell: true,
