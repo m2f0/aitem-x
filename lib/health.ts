@@ -41,7 +41,7 @@ export async function checkHealth(): Promise<HealthReport> {
 
   if (!discovery.cursorCliFound) {
     issues.push({
-      level: "error",
+      level: "warn",
       message: "Cursor Agent CLI não encontrado",
       action: "Instale o Cursor e abra o projeto pelo menos uma vez",
     });
