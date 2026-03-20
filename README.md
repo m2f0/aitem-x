@@ -1,3 +1,7 @@
+<p align="right">
+  <strong>Portugues</strong> | <a href="README.en.md">English</a>
+</p>
+
 # AITeam Team Overview
 
 **Painel visual em estilo pixel art para orquestrar e monitorar agentes BMAD em tempo real.**
