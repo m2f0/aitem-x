@@ -64,8 +64,8 @@ function mergePackageJson(templatePath, targetPath) {
 }
 
 // Directories that are AITeam's internal code and should always be updated.
-// User customizations live in components/, public/, bmad/, .memory/ — those are preserved.
-const ALWAYS_UPDATE_DIRS = new Set(["lib", "app", "scripts"]);
+// User customizations live in public/, bmad/, .memory/ — those are preserved.
+const ALWAYS_UPDATE_DIRS = new Set(["lib", "app", "scripts", "components"]);
 
 function copyMerge(src, dest, forceOverwrite = false) {
   const entries = fs.readdirSync(src, { withFileTypes: true });
@@ -81,9 +81,14 @@ function copyMerge(src, dest, forceOverwrite = false) {
     } else if (entry.name === "package.json" && fs.existsSync(destPath)) {
       mergePackageJson(srcPath, destPath);
     } else if (entry.name === "tsconfig.json" && fs.existsSync(destPath)) {
-      // Next.js requires its own tsconfig (path aliases @/* → ./*); always overwrite
       fs.copyFileSync(srcPath, destPath);
       console.log(C.dim("     tsconfig.json atualizado (necessário para o Next.js)"));
+    } else if (entry.name === "next.config.ts" && fs.existsSync(destPath)) {
+      fs.copyFileSync(srcPath, destPath);
+      console.log(C.dim("     next.config.ts atualizado"));
+    } else if (entry.name === ".gitignore" && fs.existsSync(destPath)) {
+      fs.copyFileSync(srcPath, destPath);
+      console.log(C.dim("     .gitignore atualizado"));
     } else if (forceOverwrite || !fs.existsSync(destPath)) {
       fs.copyFileSync(srcPath, destPath);
     }
