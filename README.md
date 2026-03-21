@@ -10,7 +10,7 @@
 [![React](https://img.shields.io/badge/React-19-61dafb?logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript)](https://www.typescriptlang.org/)
 [![BMAD Method](https://img.shields.io/badge/BMAD-Method-ff6b6b)](https://github.com/bmad-method)
-[![License](https://img.shields.io/badge/License-Proprietary-red)]()
+[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
 ---
 
@@ -24,7 +24,7 @@ O **AITeam Team Overview** e um dashboard interativo que transforma a gestao de 
 - **Monitorar** metricas de uso (mensagens, tokens in/out) por agente
 - **Persistir** contexto e memorias entre sessoes de trabalho com extracao via LLM
 
-O projeto utiliza o **BMAD Method** como framework de agentes, integrando-se nativamente com o **Cursor Agent CLI** para comunicacao bidirecional com LLMs.
+O projeto utiliza o **BMAD Method** como framework de agentes, integrando-se nativamente com o **Cursor Agent CLI** e o **Cursor ACP** (Agent Client Protocol) para comunicacao bidirecional com LLMs.
 
 ---
 
@@ -76,15 +76,25 @@ O projeto utiliza o **BMAD Method** como framework de agentes, integrando-se nat
 - Janelas de conversa redimensionaveis com streaming SSE em tempo real
 - Bubble de "pensando" animado durante processamento
 - Rendering completo de Markdown nas respostas
+- **Botao de copiar**: aparece no hover sobre respostas de agentes para copiar texto
+- **Menu de contexto**: clique direito sobre um agente exibe comandos personalizados do MDC
 - Botao de stop para cancelar processamento em andamento
 - Historico de conversa persistido entre reloads
 - Sistema de z-index dinamico (bring-to-front ao clicar)
-- Selecao e copia de texto dentro das janelas
 
 ### Seletor de Modelo e Filtros
-- **Model Bar**: selecao do modelo LLM aplicado a todos os agentes (Padrao do Cursor, Claude Sonnet, etc.)
+- **Model Bar**: selecao do modelo LLM aplicado a todos os agentes
+- **Cursor ACP**: submenu dinamico que lista todos os modelos disponiveis na conta Cursor (Claude, GPT, Gemini, Grok, etc.)
+- **Modelos diretos**: Composer 2, Claude Opus/Sonnet, GPT-5.x, Gemini, Grok, Kimi
 - **Filtro de Status**: Todos / Trabalhando — exibe contador em tempo real (ex: 14/14)
 - **Filtro de Modulo**: BMGD / BMM / CORE — segmenta agentes por area de atuacao
+
+### Cursor ACP (Agent Client Protocol)
+- Comunicacao direta com o Cursor via JSON-RPC 2.0 sobre stdio (`agent acp`)
+- Descoberta automatica de modelos disponiveis via `configOptions` da sessao ACP
+- Troca de modelo por sessao via `session/set_config_option`
+- Processo ACP persistente com sessoes de 30 min e reconexao automatica
+- Fallback de erro com mensagens actionaveis para o usuario
 
 ### Orquestracao BMAD
 - Deteccao automatica de Party Mode e workflows ativos
@@ -123,7 +133,8 @@ O projeto utiliza o **BMAD Method** como framework de agentes, integrando-se nat
 | Fonte | VT323 (Google Fonts) | — |
 | Backend | Next.js API Routes + SSE | — |
 | Busca | MiniSearch (BM25) | — |
-| Agentes | Cursor Agent CLI | latest |
+| Agentes | Cursor Agent CLI + ACP | latest |
+| Protocolo | ACP (JSON-RPC 2.0 / stdio) | v1 |
 | Parsing | yaml (npm) | 2.8.x |
 | Framework de Agentes | BMAD Method | — |
 
@@ -210,9 +221,13 @@ O painel estara disponivel em **http://localhost:3000**.
 AITeam/
 ├── app/                          # Next.js App Router
 │   ├── api/                      # API Routes (backend)
+│   │   ├── acp/
+│   │   │   └── models/route.ts   # GET: modelos disponiveis via ACP
 │   │   ├── agents/
 │   │   │   ├── route.ts          # GET: lista agentes com status
-│   │   │   └── command/route.ts  # POST: envia comando via SSE
+│   │   │   ├── command/route.ts  # POST: envia comando via SSE (CLI ou ACP)
+│   │   │   └── menus/route.ts    # GET: menus de contexto dos agentes
+│   │   ├── bridge/route.ts       # GET: health check do ACP
 │   │   ├── config/route.ts       # GET: configuracao BMAD
 │   │   ├── memory/
 │   │   │   ├── route.ts          # GET/POST: memoria e conversas (legado)
@@ -241,8 +256,10 @@ AITeam/
 │   │   ├── ConferenceRoom.tsx
 │   │   ├── JarvisOffice.tsx
 │   │   └── Kitchen.tsx
+│   ├── AgentContextMenu.tsx      # Menu de contexto por agente
 │   ├── AgentsProvider.tsx        # Context Provider global
 │   ├── CommandPopup.tsx          # Popup multi-agente
+│   ├── CopyButton.tsx            # Botao copiar em respostas
 │   ├── FilterContext.tsx         # Context de filtros (status + modulo)
 │   ├── Layout.tsx                # Shell (TopBar + ModelBar + BottomBar)
 │   ├── MainContent.tsx           # Orquestrador principal (~500 linhas)
@@ -256,6 +273,8 @@ AITeam/
 │   └── WorkspaceGrid.tsx         # Grid de workspaces
 │
 ├── lib/                          # Logica de negocio e utilitarios
+│   ├── acp-client.ts             # Cliente ACP (JSON-RPC 2.0 over stdio)
+│   ├── acp-manager.ts            # Gerenciador de sessoes ACP
 │   ├── aiteam-config.ts          # Config loader (env var > arquivo > defaults)
 │   ├── health.ts                 # Health check: BMAD, Cursor CLI, config
 │   ├── setup-discovery.ts        # Discovery ampliado para o wizard web
@@ -388,7 +407,7 @@ Consulte o [Guia do Desenvolvedor](docs/developer-guide.md) para detalhes.
 
 ## Licenca
 
-Projeto proprietario — **INOSX, Inc.** Todos os direitos reservados.
+Este projeto e distribuido sob a licenca MIT. Veja [LICENSE](LICENSE) para detalhes.
 
 ---
 
