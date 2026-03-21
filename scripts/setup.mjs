@@ -220,9 +220,12 @@ async function main() {
   const cursor = detectCursorCli();
   if (cursor.found) {
     console.log(C.green(`  ✓ Cursor CLI encontrado em ${cursor.nodePath}`));
+    console.log(C.dim("    Modos disponíveis: CLI direto (--model), ACP (Agent Client Protocol)"));
+    console.log(C.dim("    Para autenticar ACP: agent login"));
   } else {
     console.log(C.yellow("  ⚠ Cursor Agent CLI não encontrado."));
     console.log(C.dim("    Instale o Cursor (cursor.com) e abra o projeto ao menos uma vez para gerar o CLI."));
+    console.log(C.dim("    O CLI é necessário tanto para uso direto quanto para Cursor ACP."));
     console.log(C.dim("    Você pode continuar o setup e instalar o Cursor depois."));
   }
 
