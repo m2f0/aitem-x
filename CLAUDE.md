@@ -45,14 +45,29 @@ No automated test suite exists. Validate changes via `npm run lint` and `npm run
 
 ### Agent Communication Flow
 
-When a user sends a message to an agent:
-1. `MainContent.sendToAgent()` calls `streamCommandToAgent()` which POSTs to `/api/agents/command`
-2. The route resolves the Cursor Agent CLI via `discoverBmad()` — cross-platform (Windows: `%LOCALAPPDATA%\cursor-agent`, macOS/Linux: `~/.cursor-agent`)
-3. It looks up or creates a chat session ID and loads the agent's `.mdc` persona + memory bank
-4. Spawns `cursor-agent` CLI with `--resume <chatId> --output-format stream-json --stream-partial-output --trust`
-5. Streams JSON events back as SSE: `thinking` → `status` → `chunk*` → `done` | `error`
+Two communication paths depending on selected model:
 
-**Cursor Agent CLI is required** — the app will not function without it installed locally.
+**Path A — Cursor CLI (default and direct model IDs):**
+1. `MainContent.sendToAgent()` POSTs to `/api/agents/command`
+2. Resolves Cursor Agent CLI via `discoverBmad()` — cross-platform
+3. Spawns `cursor-agent` CLI with `--resume <chatId> --output-format stream-json --stream-partial-output --trust`
+4. Streams JSON events back as SSE: `thinking` → `status` → `chunk*` → `done` | `error`
+
+**Path B — Cursor ACP (model ID starts with `acp:` or equals `cursor-bridge`):**
+1. `MainContent.sendToAgent()` POSTs to `/api/agents/command` with ACP model ID
+2. `acpManager.getOrCreateSession()` starts or reuses a persistent `agent acp` process (JSON-RPC 2.0 over stdio)
+3. Sets the desired model via `session/set_config_option` if a specific ACP model is selected
+4. Sends prompt via `session/prompt`, streams `session/update` notifications as SSE chunks
+5. Auto-approves `session/request_permission` for tool access
+
+**ACP Layer** (`lib/acp-client.ts` + `lib/acp-manager.ts`):
+- `AcpClient`: JSON-RPC 2.0 client managing the `agent acp` child process, request/response pairing, notification routing
+- `AcpManager`: Singleton that maintains one ACP process, caches sessions per agent (30-min TTL), discovers available models via `configOptions`
+- API: `GET /api/acp/models` returns available models, `GET /api/bridge` returns ACP health
+
+**Model IDs for ACP**: `cursor-bridge` (auto/default) or `acp:<slug>` (e.g., `acp:claude-opus-4-6[thinking=true,context=200k,effort=high,fast=false]`)
+
+**Cursor Agent CLI is required** — both CLI and ACP paths depend on it.
 
 ### Persistence (File System as DB)
 

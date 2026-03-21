@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.9.0] - 2026-03-21
+## [0.10.0] - 2026-03-21
 
 ### New Features
 
@@ -22,17 +22,18 @@
 
 ### Improvements
 
-- **Model selector submenu**: "Cursor ACP" entry expands into a submenu showing all available LLMs (Claude, GPT, Gemini, Grok, Kimi, Composer, etc.)
+- **Model selector submenu**: "Cursor ACP" entry expands into a submenu (portal-rendered) showing all available LLMs (Claude, GPT, Gemini, Grok, Kimi, Composer, etc.)
 - **ACP session management**: Persistent ACP process with 30-min session TTL and automatic reconnection
 - **sudo protection**: Added `checkNotRoot()` to `scripts/cli.mjs` and `scripts/setup.mjs` to prevent root-owned file creation
 - **Dev build isolation**: `next.config.ts` uses `.next-dev` as `distDir` in development to avoid permission conflicts
 - **Memory bank**: Updated checkpoint and session handling for improved reliability
+- **Installer updated**: `components/` added to `ALWAYS_UPDATE_DIRS` so core UI propagates on upgrade; `next.config.ts` and `.gitignore` force-overwritten on merge
 
 ### Bug Fixes
 
 - Fixed `EACCES` permission errors caused by previous `sudo` usage
 - Fixed model ID validation rejecting dynamic ACP model IDs (e.g. `acp:claude-opus-4-6[...]`)
-- Fixed ACP submenu not appearing on hover (CSS overflow clipping + portal rendering)
+- Fixed ACP submenu not appearing on hover (CSS overflow clipping resolved via portal rendering)
 
 ### Removed
 
