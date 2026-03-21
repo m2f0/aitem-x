@@ -8,7 +8,7 @@ function validateAgentId(agentId: string | null | undefined): agentId is string 
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
-  const { agentId, messages, chatId } = body;
+  const { agentId, messages, chatId, modelId } = body;
 
   if (!validateAgentId(agentId)) {
     return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await checkpoint(agentId, messages, chatId);
+    await checkpoint(agentId, messages, chatId, modelId);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json({ error: String(e) }, { status: 500 });

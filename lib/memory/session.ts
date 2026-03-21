@@ -21,13 +21,15 @@ function ensureDir(dir: string): void {
 export async function checkpoint(
   agentId: string,
   messages: ConversationMessage[],
-  chatId?: string
+  chatId?: string,
+  modelId?: string
 ): Promise<void> {
   const cp: Checkpoint = {
     agentId,
     savedAt: Date.now(),
     messages: messages.slice(-50), // últimas 50 mensagens
     chatId,
+    ...(modelId ? { modelId } : {}),
   };
   const filePath = checkpointPath(agentId);
   ensureDir(path.dirname(filePath));

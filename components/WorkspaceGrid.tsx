@@ -11,6 +11,7 @@ interface WorkspaceGridProps {
   arrivingIds: Set<string>;
   agentStats: Map<string, AgentStats>;
   onAgentClick: (agent: Agent, element: HTMLElement, e: React.MouseEvent) => void;
+  onAgentContextMenu?: (agent: Agent, e: React.MouseEvent) => void;
 }
 
 export function WorkspaceGrid({
@@ -20,6 +21,7 @@ export function WorkspaceGrid({
   arrivingIds,
   agentStats,
   onAgentClick,
+  onAgentContextMenu,
 }: WorkspaceGridProps) {
   return (
     <div className="workspace-grid">
@@ -32,6 +34,7 @@ export function WorkspaceGrid({
           arriving={arrivingIds.has(agent.id)}
           stats={agentStats.get(agent.id)}
           onClick={(e) => onAgentClick(agent, e.currentTarget, e)}
+          onContextMenu={onAgentContextMenu ? (e) => { e.preventDefault(); onAgentContextMenu(agent, e); } : undefined}
         />
       ))}
     </div>

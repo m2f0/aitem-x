@@ -33,6 +33,14 @@ export function _resetAgentMapCache(): void {
   _agentMapCache = null;
 }
 
+export type MenuItemType = "workflow" | "validate-workflow" | "action";
+
+export interface StructuredMenuItem {
+  cmd: string;
+  label: string;
+  type: MenuItemType;
+}
+
 export interface AgentPersona {
   agentId: string;
   name: string;
@@ -43,6 +51,7 @@ export interface AgentPersona {
   communicationStyle: string;
   principles: string;
   menuItems: string[];
+  structuredMenu: StructuredMenuItem[];
 }
 
 export interface BmadModuleConfig {
@@ -106,15 +115,25 @@ export function parseAgentPersona(agentId: string): AgentPersona | null {
     communicationStyle: extractXmlTag(content, "communication_style"),
     principles: extractXmlTag(content, "principles"),
     menuItems: [],
+    structuredMenu: [],
   };
 
   const menuMatch = content.match(/<menu>([\s\S]*?)<\/menu>/i);
   if (menuMatch) {
     const items = menuMatch[1].matchAll(
-      /<item\s+cmd="([^"]*)"[^>]*>([^<]*)<\/item>/gi
+      /<item\s+cmd="([^"]*)"([^>]*)>([^<]*)<\/item>/gi
     );
     for (const m of items) {
-      persona.menuItems.push(`${m[1]} - ${m[2]}`);
+      const cmd = m[1];
+      const attrs = m[2];
+      const label = m[3].trim();
+      persona.menuItems.push(`${cmd} - ${label}`);
+
+      let type: MenuItemType = "action";
+      if (/\bworkflow\b/.test(attrs) && !/validate/.test(attrs)) type = "workflow";
+      else if (/\bvalidate-workflow\b/.test(attrs)) type = "validate-workflow";
+
+      persona.structuredMenu.push({ cmd, label, type });
     }
   }
 
@@ -149,6 +168,16 @@ export function parseModuleConfig(module: string): BmadModuleConfig {
   } catch {
     return defaults;
   }
+}
+
+export function getAllAgentMenus(): Record<string, StructuredMenuItem[]> {
+  const map = getAgentMap();
+  const result: Record<string, StructuredMenuItem[]> = {};
+  for (const agentId of map.keys()) {
+    const persona = parseAgentPersona(agentId);
+    if (persona) result[agentId] = persona.structuredMenu;
+  }
+  return result;
 }
 
 export function getAgentMdcContent(agentId: string): string | null {

@@ -156,7 +156,20 @@ const MODULE_DEFAULT_LOCATIONS = {
   bmb:   "workspace",
 };
 
+function checkNotRoot() {
+  if (process.platform === "win32") return;
+  if (process.getuid?.() !== 0) return;
+
+  console.log("\n" + C.bold(C.yellow("⚠  NÃO execute o setup como root/sudo!")));
+  console.log(C.yellow("  Arquivos criados como root causam erros de permissão.\n"));
+  console.log("  " + C.bold("Use sem sudo:"));
+  console.log("  " + C.cyan("npm run setup") + "\n");
+  process.exit(1);
+}
+
 async function main() {
+  checkNotRoot();
+
   const rl = readline.createInterface({ input, output });
   const ask = (q) => rl.question(q);
 

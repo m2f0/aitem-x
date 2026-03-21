@@ -51,20 +51,20 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { action, agentId, messages, section, text } = body;
+    const { action, agentId, messages, section, text, modelId } = body;
 
     if (action === "save-conversation") {
       if (!validateAgentId(agentId) || !Array.isArray(messages)) {
         return NextResponse.json({ error: "Invalid parameter" }, { status: 400 });
       }
-      saveConversation(agentId, messages);
+      saveConversation(agentId, messages, modelId);
       return NextResponse.json({ ok: true });
     }
 
     if (action === "save-conversations" && body.conversations) {
       for (const [id, msgs] of Object.entries(body.conversations)) {
         if (validateAgentId(id) && Array.isArray(msgs) && msgs.length > 0) {
-          saveConversation(id, msgs as Array<{ role: string; text: string }>);
+          saveConversation(id, msgs as Array<{ role: string; text: string }>, modelId);
         }
       }
       return NextResponse.json({ ok: true });

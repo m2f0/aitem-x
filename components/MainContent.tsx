@@ -17,6 +17,7 @@ import { CommandPopup } from "./CommandPopup";
 import { ChatDrawer } from "./ChatDrawer";
 import { Sidebar } from "./Sidebar";
 import { SpeechBubbleOverlay } from "./SpeechBubbleOverlay";
+import { AgentContextMenu, type StructuredMenuItem } from "./AgentContextMenu";
 import { EventToast, type ToastEvent } from "./EventToast";
 import { RoomTransition, type TransitionEvent } from "./RoomTransition";
 import { QuestLog } from "./QuestLog";
@@ -175,6 +176,25 @@ export function MainContent() {
   const prevLocationsRef = useRef<Map<string, Location>>(new Map());
   const transitionIdRef = useRef(0);
 
+  // Context menu state
+  const [ctxMenu, setCtxMenu] = useState<{ agent: Agent; x: number; y: number } | null>(null);
+  const [agentMenus, setAgentMenus] = useState<Record<string, StructuredMenuItem[]>>({});
+
+  useEffect(() => {
+    fetch("/api/agents/menus")
+      .then((r) => r.json())
+      .then((data) => { if (data.menus) setAgentMenus(data.menus); })
+      .catch(() => {});
+  }, []);
+
+  const handleAgentContextMenu = useCallback(
+    (agent: Agent, e: React.MouseEvent) => {
+      e.preventDefault();
+      setCtxMenu({ agent, x: e.clientX, y: e.clientY });
+    },
+    []
+  );
+
   useEffect(() => {
     localStorage.setItem("aiteam-view-mode", viewMode);
   }, [viewMode]);
@@ -242,11 +262,14 @@ export function MainContent() {
       fetch("/api/memory", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "save-conversations", conversations: payload }),
+        body: JSON.stringify({ action: "save-conversations", conversations: payload, modelId: modelId || undefined }),
       }).catch(() => {});
     }, 30_000);
     return () => clearInterval(interval);
-  }, []);
+  }, [modelId]);
+
+  const modelIdRef = useRef(modelId);
+  useEffect(() => { modelIdRef.current = modelId; }, [modelId]);
 
   useEffect(() => {
     const handleBeforeUnload = () => {
@@ -260,7 +283,7 @@ export function MainContent() {
       navigator.sendBeacon(
         "/api/memory",
         new Blob(
-          [JSON.stringify({ action: "save-conversations", conversations: payload })],
+          [JSON.stringify({ action: "save-conversations", conversations: payload, modelId: modelIdRef.current || undefined })],
           { type: "application/json" }
         )
       );
@@ -278,7 +301,7 @@ export function MainContent() {
           await fetch("/api/memory/checkpoint", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ agentId, messages: nonInternal }),
+            body: JSON.stringify({ agentId, messages: nonInternal, modelId: modelIdRef.current || undefined }),
           }).catch(() => {});
         }
       }
@@ -294,7 +317,7 @@ export function MainContent() {
           navigator.sendBeacon(
             "/api/memory/checkpoint",
             new Blob(
-              [JSON.stringify({ agentId, messages: messages.filter((m) => !m.internal) })],
+              [JSON.stringify({ agentId, messages: messages.filter((m) => !m.internal), modelId: modelIdRef.current || undefined })],
               { type: "application/json" }
             )
           );
@@ -367,7 +390,7 @@ export function MainContent() {
       fetch("/api/memory/checkpoint", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ agentId, messages: nonInternal }),
+        body: JSON.stringify({ agentId, messages: nonInternal, modelId: modelIdRef.current || undefined }),
       }).catch(() => {});
     }
     if (nonInternal.length >= 3) {
@@ -694,6 +717,15 @@ export function MainContent() {
     [handleClosePopup, sendToAgent]
   );
 
+  const handleCtxMenuCommand = useCallback(
+    (agentId: string, command: string) => {
+      setCtxMenu(null);
+      setDrawerAgentId(agentId);
+      setTimeout(() => sendToAgent(agentId, command), 100);
+    },
+    [sendToAgent]
+  );
+
   const handleReply = useCallback(
     (agentId: string, message: string) => {
       sendToAgent(agentId, message);
@@ -725,6 +757,7 @@ export function MainContent() {
         agents={agents}
         selectedAgentId={drawerAgentId}
         onSelectAgent={(agent) => setDrawerAgentId(agent.id)}
+        onAgentContextMenu={handleAgentContextMenu}
       />
       <div className={`main-content__view${viewFading ? " main-content__view--fading" : ""}`}>
       <div className="main-content__view-header">
@@ -739,6 +772,7 @@ export function MainContent() {
             arrivingIds={arrivingIds}
             agentStats={agentStats}
             onAgentClick={handleAgentClick}
+            onAgentContextMenu={handleAgentContextMenu}
           />
           <div className="rooms-row">
             <JarvisOffice
@@ -748,6 +782,7 @@ export function MainContent() {
               arrivingIds={arrivingIds}
               agentStats={agentStats}
               onAgentClick={handleAgentClick}
+              onAgentContextMenu={handleAgentContextMenu}
               onEgg={triggerEgg}
             />
             <Kitchen
@@ -757,6 +792,7 @@ export function MainContent() {
               arrivingIds={arrivingIds}
               agentStats={agentStats}
               onAgentClick={handleAgentClick}
+              onAgentContextMenu={handleAgentContextMenu}
               onEgg={triggerEgg}
             />
           </div>
@@ -779,6 +815,7 @@ export function MainContent() {
         arrivingIds={arrivingIds}
         agentStats={agentStats}
         onAgentClick={handleAgentClick}
+        onAgentContextMenu={handleAgentContextMenu}
       />
       </div>{/* end main-content__view */}
       {popupAnchor && selectedAgents.length > 0 && containerRect && (
@@ -814,6 +851,16 @@ export function MainContent() {
           onSend={handleReply}
           onClose={() => setDrawerAgentId(null)}
           onStop={stopAgent}
+        />
+      )}
+      {ctxMenu && agentMenus[ctxMenu.agent.id] && (
+        <AgentContextMenu
+          agent={ctxMenu.agent}
+          items={agentMenus[ctxMenu.agent.id]}
+          x={ctxMenu.x}
+          y={ctxMenu.y}
+          onCommand={handleCtxMenuCommand}
+          onClose={() => setCtxMenu(null)}
         />
       )}
       <EventToast toasts={toasts} onDismiss={dismissToast} />
