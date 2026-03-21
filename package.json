@@ -1,6 +1,6 @@
 {
   "name": "aiteam-x",
-  "version": "0.9.8",
+  "version": "0.10.0",
   "description": "Painel pixel art para orquestrar agentes BMAD em tempo real",
   "keywords": [
     "bmad",
