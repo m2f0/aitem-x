@@ -31,6 +31,7 @@ export interface Checkpoint {
   savedAt: number;      // Date.now() — numérico para comparação direta
   messages: ConversationMessage[];
   chatId?: string;
+  modelId?: string;
 }
 
 export interface SearchResult {

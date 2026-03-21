@@ -101,17 +101,22 @@ function discoverBmad(root) {
   return { bmadFound: true, bmadVersion, modules, agents, user, language, projectName };
 }
 
-function detectCursorCli() {
-  let baseDir, nodeBin;
+function getCandidateBaseDirs() {
+  const home = os.homedir();
   if (process.platform === "win32") {
-    baseDir = path.join(process.env.LOCALAPPDATA ?? "", "cursor-agent");
-    nodeBin = "node.exe";
-  } else {
-    baseDir = path.join(os.homedir(), ".cursor-agent");
-    nodeBin = "node";
+    const localAppData = process.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local");
+    return [
+      path.join(localAppData, "cursor-agent"),
+      path.join(home, ".cursor-agent"),
+    ];
   }
+  return [
+    path.join(home, ".local", "share", "cursor-agent"),
+    path.join(home, ".cursor-agent"),
+  ];
+}
 
-  let dirToUse = baseDir;
+function resolveLatestVersionDir(baseDir) {
   const versionsDir = path.join(baseDir, "versions");
   try {
     const dirs = fs.readdirSync(versionsDir)
@@ -120,12 +125,24 @@ function detectCursorCli() {
         const toNum = (s) => { const p = s.split("-")[0].split("."); return parseInt(p[0] + p[1].padStart(2,"0") + p[2].padStart(2,"0")); };
         return toNum(b) - toNum(a);
       });
-    if (dirs.length > 0) dirToUse = path.join(versionsDir, dirs[0]);
-  } catch { /* ignore */ }
+    return dirs.length > 0 ? path.join(versionsDir, dirs[0]) : null;
+  } catch { return null; }
+}
 
-  const nodePath  = path.join(dirToUse, nodeBin);
-  const indexPath = path.join(dirToUse, "index.js");
-  return { found: fs.existsSync(nodePath) && fs.existsSync(indexPath), nodePath, indexPath };
+function detectCursorCli() {
+  const nodeBin = process.platform === "win32" ? "node.exe" : "node";
+
+  for (const baseDir of getCandidateBaseDirs()) {
+    const versionDir = resolveLatestVersionDir(baseDir);
+    const dirToUse = versionDir ?? baseDir;
+    const nodePath = path.join(dirToUse, nodeBin);
+    const indexPath = path.join(dirToUse, "index.js");
+    if (fs.existsSync(nodePath) && fs.existsSync(indexPath)) {
+      return { found: true, nodePath, indexPath };
+    }
+  }
+
+  return { found: false, nodePath: "", indexPath: "" };
 }
 
 // ── Wizard ────────────────────────────────────────────────────────
@@ -139,7 +156,20 @@ const MODULE_DEFAULT_LOCATIONS = {
   bmb:   "workspace",
 };
 
+function checkNotRoot() {
+  if (process.platform === "win32") return;
+  if (process.getuid?.() !== 0) return;
+
+  console.log("\n" + C.bold(C.yellow("⚠  NÃO execute o setup como root/sudo!")));
+  console.log(C.yellow("  Arquivos criados como root causam erros de permissão.\n"));
+  console.log("  " + C.bold("Use sem sudo:"));
+  console.log("  " + C.cyan("npm run setup") + "\n");
+  process.exit(1);
+}
+
 async function main() {
+  checkNotRoot();
+
   const rl = readline.createInterface({ input, output });
   const ask = (q) => rl.question(q);
 

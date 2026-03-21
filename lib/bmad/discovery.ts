@@ -56,29 +56,39 @@ function resolveLatestVersionDir(baseDir: string): string | null {
   }
 }
 
+function getCandidateBaseDirs(): string[] {
+  const home = os.homedir();
+  if (process.platform === "win32") {
+    const localAppData = process.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local");
+    return [
+      path.join(localAppData, "cursor-agent"),
+      path.join(home, ".cursor-agent"),
+    ];
+  }
+  return [
+    path.join(home, ".local", "share", "cursor-agent"),
+    path.join(home, ".cursor-agent"),
+  ];
+}
+
 function detectCursorCli(): {
   found: boolean;
   nodePath: string;
   indexPath: string;
 } {
-  let baseDir: string;
-  let nodeBin: string;
+  const nodeBin = process.platform === "win32" ? "node.exe" : "node";
 
-  if (process.platform === "win32") {
-    baseDir = path.join(process.env.LOCALAPPDATA ?? "", "cursor-agent");
-    nodeBin = "node.exe";
-  } else {
-    baseDir = path.join(os.homedir(), ".cursor-agent");
-    nodeBin = "node";
+  for (const baseDir of getCandidateBaseDirs()) {
+    const versionDir = resolveLatestVersionDir(baseDir);
+    const dirToUse = versionDir ?? baseDir;
+    const nodePath = path.join(dirToUse, nodeBin);
+    const indexPath = path.join(dirToUse, "index.js");
+    if (fs.existsSync(nodePath) && fs.existsSync(indexPath)) {
+      return { found: true, nodePath, indexPath };
+    }
   }
 
-  const versionDir = resolveLatestVersionDir(baseDir);
-  const dirToUse = versionDir ?? baseDir;
-  const nodePath = path.join(dirToUse, nodeBin);
-  const indexPath = path.join(dirToUse, "index.js");
-  const found = fs.existsSync(nodePath) && fs.existsSync(indexPath);
-
-  return { found, nodePath, indexPath };
+  return { found: false, nodePath: "", indexPath: "" };
 }
 
 function parseCSVLine(line: string): string[] {

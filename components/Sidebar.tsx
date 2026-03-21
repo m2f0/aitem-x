@@ -31,6 +31,7 @@ interface SidebarProps {
   agents: Agent[];
   selectedAgentId?: string | null;
   onSelectAgent?: (agent: Agent) => void;
+  onAgentContextMenu?: (agent: Agent, e: React.MouseEvent) => void;
 }
 
 interface ModuleSectionProps {
@@ -38,9 +39,10 @@ interface ModuleSectionProps {
   agents: Agent[];
   selectedAgentId?: string | null;
   onSelectAgent?: (agent: Agent) => void;
+  onAgentContextMenu?: (agent: Agent, e: React.MouseEvent) => void;
 }
 
-function ModuleSection({ module, agents, selectedAgentId, onSelectAgent }: ModuleSectionProps) {
+function ModuleSection({ module, agents, selectedAgentId, onSelectAgent, onAgentContextMenu }: ModuleSectionProps) {
   const [collapsed, setCollapsed] = useState(false);
   const color = MODULE_COLORS[module];
   const activeCount = agents.filter((a) => a.status !== "offline").length;
@@ -74,6 +76,7 @@ function ModuleSection({ module, agents, selectedAgentId, onSelectAgent }: Modul
                 className={`sidebar-agent ${selected ? "sidebar-agent--selected" : ""}`}
                 style={{ opacity: offline ? 0.4 : 1, borderLeftColor: selected ? color : "transparent" }}
                 onClick={() => onSelectAgent?.(agent)}
+                onContextMenu={(e) => { e.preventDefault(); onAgentContextMenu?.(agent, e); }}
                 title={agent.name}
               >
                 <span className="sidebar-agent__avatar">
@@ -94,7 +97,7 @@ function ModuleSection({ module, agents, selectedAgentId, onSelectAgent }: Modul
   );
 }
 
-export function Sidebar({ agents, selectedAgentId, onSelectAgent }: SidebarProps) {
+export function Sidebar({ agents, selectedAgentId, onSelectAgent, onAgentContextMenu }: SidebarProps) {
   const [search, setSearch] = useState("");
 
   const query = search.trim().toLowerCase();
@@ -151,6 +154,7 @@ export function Sidebar({ agents, selectedAgentId, onSelectAgent }: SidebarProps
               agents={byModule[m]}
               selectedAgentId={selectedAgentId}
               onSelectAgent={onSelectAgent}
+              onAgentContextMenu={onAgentContextMenu}
             />
           ) : null
         )}

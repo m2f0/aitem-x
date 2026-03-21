@@ -76,13 +76,23 @@ export function appendMemory(agentId: string, section: string, entry: MemoryEntr
   fs.writeFileSync(filePath, content, "utf-8");
 }
 
-export function saveConversation(agentId: string, messages: Array<{ role: string; text: string }>): void {
+export function saveConversation(
+  agentId: string,
+  messages: Array<{ role: string; text: string }>,
+  modelId?: string
+): void {
   const dir = conversationDir();
   ensureDir(dir);
 
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   const filePath = path.join(dir, `${agentId}_${timestamp}.json`);
-  fs.writeFileSync(filePath, JSON.stringify({ agentId, savedAt: new Date().toISOString(), messages }, null, 2), "utf-8");
+  const data: Record<string, unknown> = {
+    agentId,
+    savedAt: new Date().toISOString(),
+    messages,
+  };
+  if (modelId) data.modelId = modelId;
+  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf-8");
 }
 
 export function loadLatestConversation(agentId: string): Array<{ role: string; text: string }> | null {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { MarkdownRenderer } from "./MarkdownRenderer";
+import { CopyButton } from "./CopyButton";
 import type { AgentResponse } from "./MainContent";
 import type { ConversationMessage } from "@/lib/memory/types";
 
@@ -116,6 +117,7 @@ function ChatThread({ messages, isThinking, isStreaming, thinkingText }: {
               <>
                 <MarkdownRenderer text={msg.text} />
                 {isLastAgent && isStreaming && <span className="speech-overlay__cursor" />}
+                <CopyButton text={msg.text} />
               </>
             )}
           </div>

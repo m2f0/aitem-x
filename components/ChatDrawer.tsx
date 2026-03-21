@@ -1,10 +1,15 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { MarkdownRenderer } from "./MarkdownRenderer";
+import { CopyButton } from "./CopyButton";
 import type { Agent } from "@/lib/types";
 import type { AgentResponse } from "./MainContent";
 import type { ConversationMessage } from "@/lib/memory/types";
+
+const MIN_WIDTH = 300;
+const MAX_WIDTH_RATIO = 0.85;
+const STORAGE_KEY = "aiteam-chat-drawer-width";
 
 interface ChatDrawerProps {
   agent: Agent;
@@ -51,12 +56,44 @@ export function ChatDrawer({
   const [input, setValue] = useState("");
   const [inputHistory, setInputHistory] = useState<string[]>([]);
   const [historyIdx, setHistoryIdx] = useState(-1);
+  const [drawerWidth, setDrawerWidth] = useState(() => {
+    if (typeof window === "undefined") return 380;
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved ? Math.max(MIN_WIDTH, Math.min(Number(saved), window.innerWidth * MAX_WIDTH_RATIO)) : 380;
+  });
   const bodyRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dragging = useRef(false);
 
   const busy = isThinking || isStreaming;
   const moduleColor = getModuleColor(agent.module);
   const statusColor = getStatusColor(agent.status);
+
+  const onResizeStart = useCallback((e: React.PointerEvent) => {
+    e.preventDefault();
+    dragging.current = true;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    const onMove = (ev: PointerEvent) => {
+      if (!dragging.current) return;
+      const maxW = window.innerWidth * MAX_WIDTH_RATIO;
+      const newWidth = Math.max(MIN_WIDTH, Math.min(window.innerWidth - ev.clientX, maxW));
+      setDrawerWidth(newWidth);
+    };
+
+    const onUp = () => {
+      dragging.current = false;
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerup", onUp);
+      setDrawerWidth((w) => { localStorage.setItem(STORAGE_KEY, String(w)); return w; });
+    };
+
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onUp);
+  }, []);
 
   // Scroll to bottom when conversation or streaming updates
   useEffect(() => {
@@ -101,7 +138,9 @@ export function ChatDrawer({
   const visible = conversation.filter((m) => !m.internal);
 
   return (
-    <div className="chat-drawer">
+    <div className="chat-drawer" style={{ width: drawerWidth }}>
+      {/* Resize handle */}
+      <div className="chat-drawer__resize-handle" onPointerDown={onResizeStart} />
       {/* Header */}
       <div className="chat-drawer__header" style={{ borderLeftColor: moduleColor }}>
         <div className="chat-drawer__agent-info">
@@ -153,6 +192,7 @@ export function ChatDrawer({
             ) : (
               <div className="chat-drawer__agent-text">
                 <MarkdownRenderer text={msg.text} />
+                <CopyButton text={msg.text} />
               </div>
             )}
           </div>

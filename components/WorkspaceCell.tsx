@@ -28,6 +28,7 @@ interface WorkspaceCellProps {
   arriving?: boolean;
   stats?: AgentStats;
   onClick?: (e: React.MouseEvent<HTMLDivElement>) => void;
+  onContextMenu?: (e: React.MouseEvent<HTMLDivElement>) => void;
 }
 
 export function WorkspaceCell({
@@ -37,6 +38,7 @@ export function WorkspaceCell({
   arriving,
   stats,
   onClick,
+  onContextMenu,
 }: WorkspaceCellProps) {
   const hasProblem = agent.status === "offline";
   const borderColor = selected
@@ -57,6 +59,7 @@ export function WorkspaceCell({
       className={`workspace-cell ${selected ? "workspace-cell--selected" : ""} ${thinking ? "workspace-cell--thinking" : ""} ${arriving ? "agent-arriving" : ""}`}
       style={{ borderColor }}
       onClick={onClick}
+      onContextMenu={onContextMenu}
     >
       {hasProblem && <span className="workspace-cell__badge">✕</span>}
       {agent.status === "working" && (

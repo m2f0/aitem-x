@@ -1,112 +1,39 @@
 # Changelog
 
-All notable changes to AITEAM-X are documented in this file.
+## [0.9.0] - 2026-03-21
 
-Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
-Versioning: [Semantic Versioning](https://semver.org/)
+### New Features
 
----
+#### Cursor ACP Integration (Agent Client Protocol)
+- Integrated with Cursor's ACP protocol for direct AI communication via JSON-RPC over stdio
+- Added **Cursor ACP** as a model option in the TopBar with a dynamic submenu listing all 26+ models available in the user's Cursor account
+- Models are discovered automatically from the ACP session's `configOptions`
+- Supports per-session model switching via `session/set_config_option`
+- New files: `lib/acp-client.ts`, `lib/acp-manager.ts`, `app/api/acp/models/route.ts`
 
-## [Unreleased]
+#### Copy Button on Agent Responses
+- Added a copy-to-clipboard button that appears on hover over agent responses in both the chat drawer and speech bubble overlay
+- New component: `components/CopyButton.tsx`
 
----
+#### Agent Context Menu (Right-Click)
+- Right-clicking on any agent now opens a custom context menu with agent-specific commands parsed from their `.mdc` persona files
+- New components: `components/AgentContextMenu.tsx`
+- New API: `app/api/agents/menus/route.ts`
 
-## [0.8.0] — 2026-03-18
+### Improvements
 
-### Added
-- Rebranding: AITEAM to **AITEAM-X Beta** — removed BMAD version from topbar
-- CHANGELOG.md with full project history
-- `lib/version.ts` as single source of truth for app version
+- **Model selector submenu**: "Cursor ACP" entry expands into a submenu showing all available LLMs (Claude, GPT, Gemini, Grok, Kimi, Composer, etc.)
+- **ACP session management**: Persistent ACP process with 30-min session TTL and automatic reconnection
+- **sudo protection**: Added `checkNotRoot()` to `scripts/cli.mjs` and `scripts/setup.mjs` to prevent root-owned file creation
+- **Dev build isolation**: `next.config.ts` uses `.next-dev` as `distDir` in development to avoid permission conflicts
+- **Memory bank**: Updated checkpoint and session handling for improved reliability
 
-### Fixed
-- Character textures (Kenney atlas): added `RepeatWrapping` to handle negative UV coordinates — John (character-b) now renders correctly
-- Texture disappearing on 2D↔3D toggle: `contextVersion` counter forces material re-creation after Canvas remount
-- Floor/wall textures blank on first 3D render: switched from `useState+useEffect` to `useMemo` in OfficeEnvironment
-- Workspace cubicles (Paige, Bob, John): opened 3 entry gaps in front wall, reduced column dividers to cubicle backs only, row divider reduced to outer corners
+### Bug Fixes
 
----
+- Fixed `EACCES` permission errors caused by previous `sudo` usage
+- Fixed model ID validation rejecting dynamic ACP model IDs (e.g. `acp:claude-opus-4-6[...]`)
+- Fixed ACP submenu not appearing on hover (CSS overflow clipping + portal rendering)
 
-## [0.7.0] — 2026-03-17
+### Removed
 
-### Added
-- ChatDrawer: slide-in panel replaces CommandPopup — persistent chat history, user/agent message differentiation
-- Sidebar rework: agents grouped by module (CORE/BMM/BMGD/BMB) with collapsible headers, search/filter by name
-- Workspace zone: 6 individual cubicle desks for remote agents (previously invisible in 3D)
-- 180ms fade transition on 2D↔3D view toggle
-- Permanent name labels + module-colored rings on 3D agents (UX#1)
-
----
-
-## [0.6.0] — 2026-03-15
-
-### Added
-- 3D Kenney environment with 2D/3D toggle (Canvas + React Three Fiber)
-- Office layout: 3 zones (conference / office / kitchen) with textured floors and external walls
-- AgentCharacter: billboard orientation, idle pulse, thinking particles, hover tooltip, status dot
-- DayNightLight: PCFShadowMap cycle controlled via `data-time` attribute
-- Scene3D: OrbitControls, camera lerp focus-on-click
-- Furniture materials: procedural canvas textures (wood / metal / carpet) via PBR MeshStandardMaterial
-- Wall decorations: potted plants, bookcases, floor lamps
-
----
-
-## [0.5.0] — 2026-02-28
-
-### Added
-- Agent filter system: status dropdown (All / Working) and module dropdown (CORE / BMM / BMGD / BMB) in ModelBar
-
----
-
-## [0.4.0] — 2026-02-20
-
-### Added
-- Memory Vault: full vault system with CRUD, BM25 search (minisearch), 5 categories
-- Memory Vault UI: dashboard component with inline edit, category filter, vault button in TopBar
-- Memory API routes: `/api/memory/vault`, `/api/memory/search`, `/api/memory/checkpoint`, `/api/memory/migrate`
-- Memory subsystems: `lib/memory/vault`, `lib/memory/search`, `lib/memory/session`, `lib/memory/inject`, `lib/memory/migrate`
-- Session lifecycle: checkpoint on close, auto-save every 30s, `beforeunload` beacon
-- Memory injection into agent command pipeline (context profiles)
-
----
-
-## [0.3.0] — 2026-02-10
-
-### Added
-- Game systems: easter eggs, sound effects (Web Audio API), quest log, day/night cycle, event toasts, room transitions
-- Model selection bar: choose Cursor agent model per session (stored in localStorage)
-- Party mode: multi-agent context injection — broadcast messages to all conference agents
-- Multi-agent dispatch: select multiple agents via Ctrl+click
-
----
-
-## [0.2.0] — 2026-02-03
-
-### Added
-- Agent conversation system with SSE streaming via Cursor Agent CLI
-- Persistent memory: per-agent `.memory/{id}.md` injected on new sessions
-- Agent stats: message count, last active, response time tracking
-- Resizable chat window (drag handle)
-- Text selection preserved during streaming
-
----
-
-## [0.1.0] — 2026-01-28
-
-### Added
-- Initial AITEAM dashboard: pixel-art interface (VT323 font, CSS custom properties)
-- Real-time agent visualization: 14 BMAD agents with status, module, and location
-- Agent locations: conference, office, kitchen (2D pixel view)
-- SSE session stream: live status updates from filesystem polling
-- BMAD config parsing: `agent-manifest.csv`, `config.yaml`, `.mdc` persona files
-
----
-
-[Unreleased]: https://github.com/inosx/aiteam-x/compare/v0.8.0...HEAD
-[0.8.0]: https://github.com/inosx/aiteam-x/compare/v0.7.0...v0.8.0
-[0.7.0]: https://github.com/inosx/aiteam-x/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/inosx/aiteam-x/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/inosx/aiteam-x/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/inosx/aiteam-x/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/inosx/aiteam-x/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/inosx/aiteam-x/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/inosx/aiteam-x/releases/tag/v0.1.0
+- Removed `extensions/aiteam-bridge/` VS Code extension (superseded by native ACP integration)
