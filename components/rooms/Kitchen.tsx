@@ -32,6 +32,7 @@ interface KitchenProps {
   arrivingIds: Set<string>;
   agentStats: Map<string, AgentStats>;
   onAgentClick: (agent: Agent, element: HTMLElement, e: React.MouseEvent) => void;
+  onAgentContextMenu?: (agent: Agent, e: React.MouseEvent) => void;
   onEgg?: (eggId: string) => void;
 }
 
@@ -42,6 +43,7 @@ export function Kitchen({
   arrivingIds,
   agentStats,
   onAgentClick,
+  onAgentContextMenu,
   onEgg,
 }: KitchenProps) {
   const inRoom = agents.filter((a) => a.location === "kitchen");
@@ -85,6 +87,7 @@ export function Kitchen({
                   className={`kitchen-grid__seat ${selectedIds.has(a.id) ? "kitchen-grid__seat--selected" : ""} ${isThinking ? "kitchen-grid__seat--thinking" : ""} ${isArriving ? "agent-arriving" : ""}`}
                   title={a.displayName}
                   onClick={(e) => onAgentClick(a, e.currentTarget, e)}
+                  onContextMenu={(e) => { e.preventDefault(); onAgentContextMenu?.(a, e); }}
                 >
                   {hasStats && (
                     <span className="kitchen-grid__stat" title={`${stats.messages} msgs`}>

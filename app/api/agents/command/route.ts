@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { spawn, type ChildProcess } from "child_process";
+import crypto from "crypto";
+import fs from "fs";
 import path from "path";
 import os from "os";
 import { discoverBmad } from "@/lib/bmad/discovery";
@@ -17,7 +19,8 @@ import {
 } from "@/lib/bmad/chat-sessions";
 import { buildContext, buildTextBlock } from "@/lib/memory/inject";
 import type { ConversationMessage } from "@/lib/memory/types";
-import { MODEL_OPTIONS } from "@/lib/model-config";
+import { MODEL_OPTIONS, BRIDGE_MODEL_ID, isAcpModel, getAcpModelSlug } from "@/lib/model-config";
+import { acpManager } from "@/lib/acp-manager";
 
 const WORKSPACE = process.cwd();
 
@@ -29,8 +32,10 @@ function validateAgentId(id: unknown): id is string {
 }
 
 function validateModelId(id: unknown): boolean {
-  if (id === undefined || id === null || id === "") return true; // optional
-  return typeof id === "string" && (VALID_MODEL_IDS as Set<string>).has(id);
+  if (id === undefined || id === null || id === "") return true;
+  if (typeof id !== "string") return false;
+  if ((VALID_MODEL_IDS as Set<string>).has(id)) return true;
+  return isAcpModel(id);
 }
 
 let _cursorAgent: { node: string; index: string } | null = null;
@@ -56,6 +61,26 @@ function getAgentEnv() {
     NODE_COMPILE_CACHE: compileCache,
     CURSOR_INVOKED_AS: "agent.cmd",
   };
+}
+
+function checkChatsDirectoryPermissions(): { ok: boolean; fixCommand?: string } {
+  try {
+    const wsHash = crypto.createHash("md5").update(WORKSPACE).digest("hex");
+    const chatsDir = path.join(os.homedir(), ".cursor", "chats", wsHash);
+
+    if (!fs.existsSync(chatsDir)) return { ok: true };
+
+    fs.accessSync(chatsDir, fs.constants.W_OK);
+    return { ok: true };
+  } catch {
+    const wsHash = crypto.createHash("md5").update(WORKSPACE).digest("hex");
+    const chatsDir = path.join(os.homedir(), ".cursor", "chats", wsHash);
+    const user = os.userInfo().username;
+    return {
+      ok: false,
+      fixCommand: `sudo chown -R ${user}:staff ${chatsDir}`,
+    };
+  }
 }
 
 function handleWorkflowCommand(
@@ -130,6 +155,103 @@ async function createChatSession(): Promise<string> {
 
 function sseEvent(data: Record<string, unknown>): string {
   return `data: ${JSON.stringify(data)}\n\n`;
+}
+
+function streamViaAcp(
+  agentId: string,
+  agentName: string,
+  systemPrompt: string,
+  userMessage: string,
+  sideEffect: string | null,
+  acpModelSlug?: string,
+): Response {
+  const encoder = new TextEncoder();
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      function safeEnqueue(data: Uint8Array): boolean {
+        try { controller.enqueue(data); return true; } catch { return false; }
+      }
+
+      try {
+        const client = await acpManager.getClient();
+        const sessionId = await acpManager.getOrCreateSession(agentId, WORKSPACE, acpModelSlug);
+
+        const modelLabel = acpModelSlug ?? "Auto";
+        safeEnqueue(encoder.encode(sseEvent({
+          type: "status",
+          text: `Modelo: Cursor ACP (${modelLabel})`,
+        })));
+
+        let fullText = "";
+        let promptDone = false;
+
+        client.onNotification((method, params) => {
+          if (method !== "session/update" || promptDone) return;
+
+          const update = (params as { update?: {
+            sessionUpdate?: string;
+            content?: { text?: string };
+            text?: string;
+          } })?.update;
+
+          if (!update) return;
+
+          if (update.sessionUpdate === "agent_message_chunk" && update.content?.text) {
+            fullText += update.content.text;
+            safeEnqueue(encoder.encode(sseEvent({ type: "chunk", text: update.content.text })));
+          } else if (update.sessionUpdate === "agent_message" && update.content?.text) {
+            if (!fullText) {
+              fullText = update.content.text;
+              safeEnqueue(encoder.encode(sseEvent({ type: "chunk", text: update.content.text })));
+            }
+          }
+        });
+
+        const fullPrompt = systemPrompt
+          ? `${systemPrompt}\n\n---\nUser message:\n${userMessage}`
+          : userMessage;
+
+        const result = await client.sendPrompt(sessionId, fullPrompt);
+        promptDone = true;
+
+        safeEnqueue(encoder.encode(sseEvent({
+          type: "done",
+          agentName,
+          fullText,
+          timestamp: new Date().toISOString(),
+          tokensIn: 0,
+          tokensOut: 0,
+          stopReason: result.stopReason,
+          ...(sideEffect && { sideEffect }),
+        })));
+
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        acpManager.clearSession(agentId);
+
+        if (msg.includes("process exited") || msg.includes("not writable")) {
+          safeEnqueue(encoder.encode(sseEvent({
+            type: "error",
+            text: "Cursor ACP process failed. Verifique se o Cursor Agent CLI está instalado e autenticado (execute: agent login).",
+          })));
+        } else {
+          safeEnqueue(encoder.encode(sseEvent({ type: "error", text: `ACP error: ${msg}` })));
+        }
+      }
+
+      try { controller.close(); } catch { /* ignore */ }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    },
+  });
 }
 
 function buildSessionContextBlock(): string {
@@ -265,6 +387,35 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const useAcp = modelId ? isAcpModel(modelId) : false;
+
+    if (useAcp && modelId) {
+      const mdcContent = getAgentMdcContent(agentId);
+      const injectCtx = await buildContext(agentId, command, { recovering, recoverySnapshot });
+      const memory = buildTextBlock(injectCtx);
+      const sessionContext = buildSessionContextBlock();
+
+      const systemParts: string[] = [];
+      if (mdcContent) systemParts.push(mdcContent);
+      if (memory) systemParts.push(memory);
+      if (sessionContext) systemParts.push(sessionContext);
+      const systemPrompt = systemParts.join("\n\n");
+
+      const acpModelSlug = getAcpModelSlug(modelId);
+      return streamViaAcp(agentId, persona.name, systemPrompt, command, sideEffect, acpModelSlug);
+    }
+
+    const permCheck = checkChatsDirectoryPermissions();
+    if (!permCheck.ok) {
+      return NextResponse.json({
+        agentId,
+        response: `Erro de permissão: o diretório de chats do Cursor está com dono root (provavelmente causado por uso anterior com sudo).\n\nPara corrigir, execute no terminal:\n\`\`\`\n${permCheck.fixCommand}\n\`\`\``,
+        agentName: persona.name,
+        timestamp: new Date().toISOString(),
+        mode: "error",
+      });
+    }
+
     let chatId = getChatId(agentId);
     let messageToSend: string;
 
@@ -380,7 +531,9 @@ export async function POST(req: NextRequest) {
           for (const line of lines) processLine(line);
         });
 
+        let stderrBuffer = "";
         proc.stderr!.on("data", (chunk: Buffer) => {
+          stderrBuffer += chunk.toString();
           safeEnqueue(encoder.encode(sseEvent({ type: "log", text: chunk.toString() })));
         });
 
@@ -399,12 +552,20 @@ export async function POST(req: NextRequest) {
           if (signal || (code !== null && code !== 0)) {
             const isTimeout = !!signal;
             if (!isTimeout) clearChatId(agentId);
-            safeEnqueue(encoder.encode(sseEvent({
-              type: "error",
-              text: isTimeout
-                ? "O agente demorou demais para responder."
-                : `CLI exited with code ${code}`,
-            })));
+
+            let errorText: string;
+            if (isTimeout) {
+              errorText = "O agente demorou demais para responder.";
+            } else if (stderrBuffer.includes("EACCES")) {
+              const pCheck = checkChatsDirectoryPermissions();
+              errorText = pCheck.fixCommand
+                ? `Erro de permissão. Execute: ${pCheck.fixCommand}`
+                : "Erro de permissão no diretório de chats do Cursor.";
+            } else {
+              errorText = `CLI exited with code ${code}`;
+            }
+
+            safeEnqueue(encoder.encode(sseEvent({ type: "error", text: errorText })));
           }
           try { controller.close(); } catch { /* Controller already closed (client disconnected) */ }
         });

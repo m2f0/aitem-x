@@ -39,6 +39,7 @@ interface JarvisOfficeProps {
   arrivingIds: Set<string>;
   agentStats: Map<string, AgentStats>;
   onAgentClick: (agent: Agent, element: HTMLElement, e: React.MouseEvent) => void;
+  onAgentContextMenu?: (agent: Agent, e: React.MouseEvent) => void;
   onEgg?: (eggId: string) => void;
 }
 
@@ -49,6 +50,7 @@ export function JarvisOffice({
   arrivingIds,
   agentStats,
   onAgentClick,
+  onAgentContextMenu,
   onEgg,
 }: JarvisOfficeProps) {
   const inRoom = agents.filter((a) => a.location === "office");
@@ -93,6 +95,7 @@ export function JarvisOffice({
                   className={`office-grid__seat ${selectedIds.has(a.id) ? "office-grid__seat--selected" : ""} ${isThinking ? "office-grid__seat--thinking" : ""} ${isArriving ? "agent-arriving" : ""}`}
                   title={a.displayName}
                   onClick={(e) => onAgentClick(a, e.currentTarget, e)}
+                  onContextMenu={(e) => { e.preventDefault(); onAgentContextMenu?.(a, e); }}
                 >
                   {hasStats && (
                     <>

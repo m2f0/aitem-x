@@ -19,6 +19,7 @@ interface ConferenceRoomProps {
   arrivingIds: Set<string>;
   agentStats: Map<string, AgentStats>;
   onAgentClick: (agent: Agent, element: HTMLElement, e: React.MouseEvent) => void;
+  onAgentContextMenu?: (agent: Agent, e: React.MouseEvent) => void;
 }
 
 export function ConferenceRoom({
@@ -28,6 +29,7 @@ export function ConferenceRoom({
   arrivingIds,
   agentStats,
   onAgentClick,
+  onAgentContextMenu,
 }: ConferenceRoomProps) {
   const { session, clearWorkflow } = useDashboardContext();
   const inRoom = agents.filter((a) => a.location === "conference");
@@ -74,6 +76,7 @@ export function ConferenceRoom({
                 className={`conference-grid__seat ${selectedIds.has(a.id) ? "conference-grid__seat--selected" : ""} ${isThinking ? "conference-grid__seat--thinking" : ""} ${isArriving ? "agent-arriving" : ""}`}
                 title={a.displayName}
                 onClick={(e) => onAgentClick(a, e.currentTarget, e)}
+                onContextMenu={(e) => { e.preventDefault(); onAgentContextMenu?.(a, e); }}
               >
                 {hasStats && (
                   <>

@@ -90,7 +90,31 @@ function copyMerge(src, dest, forceOverwrite = false) {
   }
 }
 
+function checkNotRoot() {
+  if (process.platform === "win32") return;
+  if (process.getuid?.() !== 0) return;
+
+  console.log("\n" + C.bold(C.yellow("╔══════════════════════════════════════════════════╗")));
+  console.log(C.bold(C.yellow("║  ⚠  NÃO execute este comando com sudo!           ║")));
+  console.log(C.bold(C.yellow("╚══════════════════════════════════════════════════╝")) + "\n");
+  console.log(C.yellow("  Rodar como root faz com que todos os arquivos criados"));
+  console.log(C.yellow("  pertençam ao root, causando erros de permissão depois.\n"));
+  console.log("  " + C.bold("Use sem sudo:"));
+  console.log("  " + C.cyan("npx aiteam-x@latest") + "\n");
+
+  const realUser = process.env.SUDO_USER;
+  if (realUser) {
+    console.log("  " + C.dim(`(detectado: sudo de ${realUser})`));
+    console.log("  " + C.dim("Se precisar de permissão para instalar globalmente:"));
+    console.log("  " + C.dim("npm config set prefix ~/.npm-global\n"));
+  }
+
+  process.exit(1);
+}
+
 async function main() {
+  checkNotRoot();
+
   const targetDir = process.argv[2] || ".";
   const cwd       = process.cwd();
   const absTarget = path.resolve(cwd, targetDir);
