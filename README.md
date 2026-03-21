@@ -6,11 +6,16 @@
 
 **Painel visual em estilo pixel art para orquestrar e monitorar agentes BMAD em tempo real.**
 
+[![npm version](https://img.shields.io/npm/v/aiteam-x?color=cb3837&logo=npm)](https://www.npmjs.com/package/aiteam-x)
 [![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19-61dafb?logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript)](https://www.typescriptlang.org/)
 [![BMAD Method](https://img.shields.io/badge/BMAD-Method-ff6b6b)](https://github.com/bmad-method)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+
+```bash
+npx aiteam-x@latest
+```
 
 ---
 

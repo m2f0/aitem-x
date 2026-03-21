@@ -1,25 +1,39 @@
 {
   "name": "aiteam-x",
   "version": "0.10.0",
-  "description": "Painel pixel art para orquestrar agentes BMAD em tempo real",
+  "description": "Pixel-art dashboard for orchestrating BMAD AI agents with Cursor ACP integration",
   "keywords": [
     "bmad",
     "ai",
     "agents",
     "cursor",
-    "dashboard"
+    "acp",
+    "dashboard",
+    "pixel-art",
+    "llm",
+    "orchestration",
+    "nextjs"
   ],
+  "homepage": "https://github.com/INOSX/AITeam#readme",
+  "bugs": {
+    "url": "https://github.com/INOSX/AITeam/issues"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/INOSX/AITeam.git"
   },
   "license": "MIT",
+  "author": "Mario Mayerle <mario@inosx.com> (https://inosx.com)",
+  "type": "module",
   "private": false,
   "files": [
     "scripts/cli.mjs"
   ],
   "bin": {
     "aiteam-x": "./scripts/cli.mjs"
+  },
+  "engines": {
+    "node": ">=18"
   },
   "scripts": {
     "dev": "next dev",
