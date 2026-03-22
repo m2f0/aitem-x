@@ -1,5 +1,64 @@
 # Changelog
 
+## [0.11.0] - 2026-03-22
+
+### New Features
+
+#### Visual Theme System
+- Three distinct visual themes: **Pixel Bots** (default cyberpunk retro 8-bit), **Chibi** (JRPG/anime with golden frames and warm tones), and **Hybrid** (sci-fi HUD cockpit with glass panels and neon glow)
+- Theme picker accessible from the top bar — choice persisted in `localStorage`
+- Each theme radically transforms: colors, fonts, borders, shadows, backgrounds, avatar frames, panel styles, sidebar design, and scrollbar appearance
+- New component: `components/ThemeProvider.tsx`, `components/ThemePicker.tsx`
+- Theme config: `lib/theme.ts`
+
+#### Canvas Starfield (Hybrid Theme)
+- Real-time animated starfield rendered via HTML5 Canvas with 3D perspective projection
+- 600 stars with depth-based parallax: near stars appear larger/brighter and move faster, far stars are small/dim and slow
+- Stars fly from center outward simulating space travel with motion trails and glow effects
+- Color variation: white, blue-white, and cyan for sci-fi atmosphere
+- New component: `components/StarfieldCanvas.tsx`
+
+#### Chibi Theme — JRPG Style
+- Double golden borders on panels with inset shadows, radial gradient backgrounds
+- Avatar circular gold frames with shimmer hover effect
+- Sidebar styled as RPG inventory with rarity indicator bars
+- Subtle starfield background with warm gold-tinted stars
+- Google Fonts: Nunito (body) + Press Start 2P (headings)
+
+#### Hybrid Theme — Sci-Fi HUD Cockpit
+- Glass panels with `backdrop-filter: blur` and semi-transparent backgrounds
+- Clip-path cut corners on room panels, hexagonal avatar frames with neon glow
+- Animated scan line on top bar, target-lock pulse on seat hover
+- HUD-style sidebar with dashed borders and uppercase labels
+- Google Fonts: Inter (body) + Orbitron (headings)
+
+#### Collapsible Sidebar
+- Left sidebar can be collapsed/expanded via toggle button
+- State persisted in `localStorage`
+
+#### Image-based Avatars
+- Chibi and Hybrid themes use image avatars cropped from spritesheets
+- Avatars stored in `public/images/agents/{theme}/{agent-id}.png`
+- `PixelAvatar` component dynamically switches between SVG (Pixel Bots) and images (Chibi/Hybrid) based on active theme
+
+### Improvements
+
+- **Chat drawer positioning**: Now positioned within `layout__body` below all top bars, never overlapping the UI chrome
+- **Chat input history**: Arrow-up recall persisted per agent in `sessionStorage`, survives drawer open/close
+- **Theme-aware chat drawer**: All hardcoded colors replaced with CSS variables for full theme compatibility
+- **Semi-transparent panels**: All panels, bars, sidebar, and grids use `rgba` backgrounds with `backdrop-filter: blur` in Chibi and Hybrid themes, allowing background effects to show through
+- **Unified logo**: `hybrid2.png` used across all themes at 150px width
+
+### Bug Fixes
+
+- Fixed theme picker popover hidden behind other elements (z-index and overflow fix)
+- Fixed chat drawer overlapping top bar, model bar, and bottom bar
+- Fixed page auto-scrolling when clicking agent to focus chat input
+- Fixed chat input history (arrow up) not persisting between drawer sessions
+- Fixed image avatars rendering with `image-rendering: pixelated` (now `auto` for Chibi/Hybrid)
+
+---
+
 ## [0.10.0] - 2026-03-21
 
 ### New Features
