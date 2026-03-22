@@ -916,6 +916,7 @@ body {
   display: flex;
   flex: 1;
   overflow: hidden;
+  position: relative;
 }
 
 .layout__main {
@@ -4473,8 +4474,8 @@ body {
    ═══════════════════════════════════════════════ */
 
 .chat-drawer {
-  position: fixed;
-  top: var(--topbar-height, 42px);
+  position: absolute;
+  top: 0;
   right: 0;
   bottom: 0;
   width: 380px;
