@@ -897,8 +897,10 @@ body {
 .layout {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100vh;
+  max-height: 100vh;
   position: relative;
+  overflow: hidden;
 }
 
 .layout::after {
@@ -915,6 +917,7 @@ body {
 .layout__body {
   display: flex;
   flex: 1;
+  min-height: 0;
   overflow: hidden;
   position: relative;
 }
