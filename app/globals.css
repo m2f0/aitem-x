@@ -48,6 +48,9 @@
 
   /* Logo */
   --logo-height: auto;
+
+  /* Top bar height for chat drawer offset */
+  --topbar-height: 42px;
 }
 
 /* ═══════════════════════════════════════════════
@@ -161,6 +164,7 @@ html[data-theme="chibi"] {
   --seat-name-size: 13px;
 
   --logo-height: 56px;
+  --topbar-height: 48px;
 
   --chibi-gold: #ffd700;
   --chibi-gold-dim: #b8960f;
@@ -524,6 +528,7 @@ html[data-theme="hybrid"] {
   --seat-name-size: 10px;
 
   --logo-height: 44px;
+  --topbar-height: 40px;
 
   --hud-glow: rgba(59, 130, 246, 0.3);
   --hud-glow-strong: rgba(59, 130, 246, 0.6);
@@ -4469,12 +4474,12 @@ body {
 
 .chat-drawer {
   position: fixed;
-  top: 0;
+  top: var(--topbar-height, 42px);
   right: 0;
   bottom: 0;
   width: 380px;
   background: var(--color-bg-dark, #1a1a2e);
-  border-left: 1px solid var(--color-border-muted, #2a2a4a);
+  border-left: 1px solid var(--color-border-muted);
   display: flex;
   flex-direction: column;
   z-index: 500;
