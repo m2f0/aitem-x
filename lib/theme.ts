@@ -16,14 +16,14 @@ export const THEMES: ThemeMeta[] = [
     label: "Pixel Bots",
     description: "Cyberpunk escuro com robôs pixel art",
     hasImageAvatars: false,
-    logo: null,
+    logo: "/images/logos/hybrid.png",
   },
   {
     id: "chibi",
     label: "Chibi",
     description: "Estilo anime com cores quentes e suaves",
     hasImageAvatars: true,
-    logo: "/images/logos/chibi.png",
+    logo: "/images/logos/hybrid.png",
   },
   {
     id: "hybrid",
