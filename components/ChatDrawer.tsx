@@ -104,7 +104,7 @@ export function ChatDrawer({
 
   // Focus input on agent change
   useEffect(() => {
-    if (!busy) textareaRef.current?.focus();
+    if (!busy) textareaRef.current?.focus({ preventScroll: true });
   }, [agent.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = () => {
