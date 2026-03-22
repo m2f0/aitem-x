@@ -47,7 +47,7 @@
   --seat-name-size: 11px;
 
   /* Logo */
-  --logo-height: 500px;
+  --logo-height: 300px;
 
   /* Top bar height for chat drawer offset */
   --topbar-height: 42px;
@@ -163,7 +163,7 @@ html[data-theme="chibi"] {
   --seat-gap: 8px;
   --seat-name-size: 13px;
 
-  --logo-height: 500px;
+  --logo-height: 300px;
   --topbar-height: 48px;
 
   --chibi-gold: #ffd700;
@@ -527,7 +527,7 @@ html[data-theme="hybrid"] {
   --seat-gap: 4px;
   --seat-name-size: 10px;
 
-  --logo-height: 500px;
+  --logo-height: 300px;
   --topbar-height: 40px;
 
   --hud-glow: rgba(59, 130, 246, 0.3);
