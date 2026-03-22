@@ -544,11 +544,30 @@ html[data-theme="hybrid"] .layout::before {
   inset: 0;
   z-index: -1;
   background:
+    radial-gradient(1px 1px at 5% 8%, rgba(255,255,255,0.5), transparent),
+    radial-gradient(1.5px 1.5px at 12% 45%, rgba(200,220,255,0.35), transparent),
+    radial-gradient(1px 1px at 22% 72%, rgba(255,255,255,0.3), transparent),
+    radial-gradient(2px 2px at 35% 18%, rgba(59,130,246,0.5), transparent),
+    radial-gradient(1px 1px at 42% 88%, rgba(255,255,255,0.25), transparent),
+    radial-gradient(1.5px 1.5px at 55% 32%, rgba(0,240,255,0.3), transparent),
+    radial-gradient(1px 1px at 63% 62%, rgba(255,255,255,0.35), transparent),
+    radial-gradient(1px 1px at 74% 5%, rgba(200,220,255,0.3), transparent),
+    radial-gradient(2px 2px at 78% 78%, rgba(59,130,246,0.4), transparent),
+    radial-gradient(1px 1px at 88% 25%, rgba(255,255,255,0.3), transparent),
+    radial-gradient(1.5px 1.5px at 92% 55%, rgba(0,240,255,0.25), transparent),
+    radial-gradient(1px 1px at 48% 50%, rgba(255,255,255,0.2), transparent),
+    radial-gradient(1px 1px at 30% 92%, rgba(200,220,255,0.25), transparent),
+    radial-gradient(1.5px 1.5px at 68% 38%, rgba(255,255,255,0.2), transparent),
+    radial-gradient(1px 1px at 15% 28%, rgba(0,240,255,0.2), transparent),
     linear-gradient(rgba(59,130,246,0.04) 1px, transparent 1px),
     linear-gradient(90deg, rgba(59,130,246,0.04) 1px, transparent 1px),
     radial-gradient(ellipse at 30% 50%, rgba(59,130,246,0.06) 0%, transparent 60%),
-    linear-gradient(180deg, #060a10 0%, #0a0e18 50%, #060a10 100%);
-  background-size: 40px 40px, 40px 40px, 100% 100%, 100% 100%;
+    linear-gradient(180deg, #030610 0%, #060a10 30%, #040812 70%, #030610 100%);
+  background-size:
+    100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%,
+    100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%,
+    100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%,
+    40px 40px, 40px 40px, 100% 100%, 100% 100%;
   animation: hud-grid-scroll 20s linear infinite;
 }
 
