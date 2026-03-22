@@ -135,7 +135,7 @@ export function QuestLog({
               className={`quest-item quest-item--${quest.status}`}
             >
               <div className="quest-item__icon">
-                <PixelAvatar agentId={quest.agentId} size={24} animation="none" />
+                <PixelAvatar agentId={quest.agentId} sizeVar="mini" animation="none" />
               </div>
               <div className="quest-item__content">
                 <div className="quest-item__top">

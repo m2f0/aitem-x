@@ -80,7 +80,7 @@ function ModuleSection({ module, agents, selectedAgentId, onSelectAgent, onAgent
                 title={agent.name}
               >
                 <span className="sidebar-agent__avatar">
-                  <PixelAvatar agentId={agent.id} size={24} />
+                  <PixelAvatar agentId={agent.id} sizeVar="sidebar" />
                 </span>
                 <div className="sidebar-agent__info">
                   <span className="sidebar-agent__name">{agent.displayName}</span>

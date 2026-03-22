@@ -43,7 +43,7 @@ export function AgentDetail({ agent, workflows, sprint, onClose }: AgentDetailPr
           ✕
         </button>
         <div className="agent-detail__header">
-          <PixelAvatar agentId={agent.id} size={64} />
+          <PixelAvatar agentId={agent.id} sizeVar="detail" />
           <div className="agent-detail__title-block">
             <h3 className="agent-detail__name">{agent.displayName}</h3>
             <span className="agent-detail__title">{agent.title}</span>

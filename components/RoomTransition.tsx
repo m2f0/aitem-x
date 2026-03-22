@@ -56,7 +56,7 @@ function TransitionBanner({ transition, onDone }: { transition: TransitionEvent;
   return (
     <div className={`room-transition room-transition--${phase}`}>
       <div className="room-transition__walker">
-        <PixelAvatar agentId={transition.agentId} size={20} animation="none" />
+        <PixelAvatar agentId={transition.agentId} sizeVar="mini" animation="none" />
       </div>
       <div className="room-transition__info">
         <span className="room-transition__name">{transition.agentName}</span>

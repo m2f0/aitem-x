@@ -47,7 +47,7 @@ export function BottomBar({ sprint }: BottomBarProps) {
       <div className="bottom-bar__avatars">
         {agents.slice(0, 8).map((agent) => (
           <div key={agent.id} className="bottom-bar__avatar" title={agent.displayName}>
-            <PixelAvatar agentId={agent.id} size={24} animation="none" />
+            <PixelAvatar agentId={agent.id} sizeVar="bar" animation="none" />
             <span
               className={`bottom-bar__indicator bottom-bar__indicator--${agent.status}`}
             />
