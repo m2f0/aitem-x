@@ -131,9 +131,9 @@ html[data-time="morning"] .room__monitor {
    ═══════════════════════════════════════════════════════════════ */
 
 html[data-theme="chibi"] {
-  --color-bg-dark: #1e1433;
-  --color-bg-panel: #2a1e42;
-  --color-bg-sidebar: #352652;
+  --color-bg-dark: rgba(30, 20, 51, 0.7);
+  --color-bg-panel: rgba(42, 30, 66, 0.75);
+  --color-bg-sidebar: rgba(53, 38, 82, 0.8);
   --color-border: #ffd700;
   --color-border-muted: #7b5ea7;
   --color-text: #fff5e6;
@@ -172,25 +172,20 @@ html[data-theme="chibi"] {
   --chibi-panel-glow: rgba(255, 215, 0, 0.08);
 }
 
-/* Starfield background pattern */
-html[data-theme="chibi"] .layout::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
+/* Starfield background — applied directly on layout to avoid z-index issues */
+html[data-theme="chibi"] .layout {
   background:
-    radial-gradient(1.5px 1.5px at 10% 20%, rgba(255,255,255,0.18), transparent),
-    radial-gradient(1px 1px at 30% 65%, rgba(255,215,0,0.15), transparent),
-    radial-gradient(1.5px 1.5px at 55% 15%, rgba(255,255,255,0.12), transparent),
-    radial-gradient(1px 1px at 70% 80%, rgba(255,215,0,0.12), transparent),
-    radial-gradient(2px 2px at 85% 40%, rgba(255,255,255,0.1), transparent),
-    radial-gradient(1px 1px at 15% 85%, rgba(255,143,163,0.12), transparent),
-    radial-gradient(1.5px 1.5px at 45% 45%, rgba(255,255,255,0.08), transparent),
-    radial-gradient(1px 1px at 90% 10%, rgba(255,215,0,0.1), transparent),
-    radial-gradient(1.5px 1.5px at 65% 55%, rgba(255,255,255,0.1), transparent),
-    radial-gradient(1px 1px at 25% 35%, rgba(255,143,163,0.1), transparent),
+    radial-gradient(1.5px 1.5px at 10% 20%, rgba(255,255,255,0.22), transparent),
+    radial-gradient(1px 1px at 30% 65%, rgba(255,215,0,0.18), transparent),
+    radial-gradient(1.5px 1.5px at 55% 15%, rgba(255,255,255,0.15), transparent),
+    radial-gradient(1px 1px at 70% 80%, rgba(255,215,0,0.15), transparent),
+    radial-gradient(2px 2px at 85% 40%, rgba(255,255,255,0.12), transparent),
+    radial-gradient(1px 1px at 15% 85%, rgba(255,143,163,0.15), transparent),
+    radial-gradient(1.5px 1.5px at 45% 45%, rgba(255,255,255,0.1), transparent),
+    radial-gradient(1px 1px at 90% 10%, rgba(255,215,0,0.12), transparent),
+    radial-gradient(1.5px 1.5px at 65% 55%, rgba(255,255,255,0.12), transparent),
+    radial-gradient(1px 1px at 25% 35%, rgba(255,143,163,0.12), transparent),
     linear-gradient(160deg, #1e1433 0%, #2a1040 40%, #1a1030 100%);
-  animation: chibi-twinkle 6s ease-in-out infinite alternate;
 }
 
 /* JRPG dialog-box panels — double border with inset glow */
@@ -198,11 +193,13 @@ html[data-theme="chibi"] .room {
   border: 3px solid var(--chibi-gold);
   border-radius: 14px;
   box-shadow:
-    inset 0 0 0 2px #1e1433,
+    inset 0 0 0 2px rgba(30, 20, 51, 0.8),
     inset 0 0 0 4px var(--chibi-gold-dim),
     0 6px 30px rgba(0, 0, 0, 0.4),
     0 0 20px var(--chibi-panel-glow);
-  background: linear-gradient(145deg, #2a1e42 0%, #221838 100%);
+  background: linear-gradient(145deg, rgba(42, 30, 66, 0.75) 0%, rgba(34, 24, 56, 0.75) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 html[data-theme="chibi"] .room--kitchen {
@@ -310,10 +307,12 @@ html[data-theme="chibi"] .sidebar {
   border-radius: 0 14px 14px 0;
   border-right: 3px solid var(--chibi-gold);
   box-shadow:
-    inset -2px 0 0 #1e1433,
+    inset -2px 0 0 rgba(30, 20, 51, 0.8),
     inset -4px 0 0 var(--chibi-gold-dim),
     4px 0 20px rgba(0, 0, 0, 0.3);
-  background: linear-gradient(180deg, #2a1e42 0%, #1e1433 100%);
+  background: linear-gradient(180deg, rgba(42, 30, 66, 0.8) 0%, rgba(30, 20, 51, 0.8) 100%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 html[data-theme="chibi"] .sidebar__header {
@@ -365,7 +364,9 @@ html[data-theme="chibi"] .top-bar {
   border-radius: 0 0 10px 10px;
   border-bottom: 3px solid transparent;
   border-image: linear-gradient(90deg, var(--chibi-gold), var(--chibi-rose), var(--chibi-gold)) 1;
-  background: linear-gradient(180deg, #2e2248 0%, #2a1e42 100%);
+  background: linear-gradient(180deg, rgba(46, 34, 72, 0.85) 0%, rgba(42, 30, 66, 0.85) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   padding: 4px var(--spacing-md);
 }
 
@@ -374,7 +375,9 @@ html[data-theme="chibi"] .bottom-bar {
   border-radius: 10px 10px 0 0;
   border-top: 3px solid transparent;
   border-image: linear-gradient(90deg, var(--chibi-gold), var(--chibi-rose), var(--chibi-gold)) 1;
-  background: linear-gradient(0deg, #2e2248 0%, #2a1e42 100%);
+  background: linear-gradient(0deg, rgba(46, 34, 72, 0.85) 0%, rgba(42, 30, 66, 0.85) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 html[data-theme="chibi"] .bottom-bar__avatar {
@@ -414,6 +417,11 @@ html[data-theme="chibi"] .office-grid {
   border: 2px solid rgba(255, 215, 0, 0.2);
   border-radius: 10px;
   box-shadow: inset 0 0 0 2px rgba(255, 215, 0, 0.05);
+  background: rgba(30, 20, 51, 0.6);
+}
+
+html[data-theme="chibi"] .main-content__view {
+  background: transparent;
 }
 
 /* Quest log — treasure chest style */
@@ -455,33 +463,33 @@ html[data-theme="chibi"] .pixel-avatar--idle {
 
 /* Chibi + Day/Night composites */
 html[data-theme="chibi"][data-time="night"] {
-  --color-bg-dark: #150e25;
-  --color-bg-panel: #1e1535;
-  --color-bg-sidebar: #281d45;
+  --color-bg-dark: rgba(21, 14, 37, 0.7);
+  --color-bg-panel: rgba(30, 21, 53, 0.75);
+  --color-bg-sidebar: rgba(40, 29, 69, 0.8);
   --color-border: #c4a200;
   --chibi-gold: #c4a200;
   --ambient-overlay: rgba(100, 80, 180, 0.06);
 }
-html[data-theme="chibi"][data-time="night"] .layout::before {
+html[data-theme="chibi"][data-time="night"] .layout {
   background:
-    radial-gradient(2px 2px at 10% 20%, rgba(255,255,255,0.25), transparent),
-    radial-gradient(1.5px 1.5px at 30% 65%, rgba(255,215,0,0.2), transparent),
-    radial-gradient(2px 2px at 55% 15%, rgba(255,255,255,0.2), transparent),
-    radial-gradient(1.5px 1.5px at 70% 80%, rgba(255,215,0,0.18), transparent),
-    radial-gradient(2.5px 2.5px at 85% 40%, rgba(255,255,255,0.15), transparent),
-    radial-gradient(1.5px 1.5px at 15% 85%, rgba(200,160,255,0.15), transparent),
-    radial-gradient(2px 2px at 45% 45%, rgba(255,255,255,0.12), transparent),
-    radial-gradient(1.5px 1.5px at 90% 10%, rgba(255,215,0,0.15), transparent),
+    radial-gradient(2px 2px at 10% 20%, rgba(255,255,255,0.3), transparent),
+    radial-gradient(1.5px 1.5px at 30% 65%, rgba(255,215,0,0.25), transparent),
+    radial-gradient(2px 2px at 55% 15%, rgba(255,255,255,0.25), transparent),
+    radial-gradient(1.5px 1.5px at 70% 80%, rgba(255,215,0,0.22), transparent),
+    radial-gradient(2.5px 2.5px at 85% 40%, rgba(255,255,255,0.2), transparent),
+    radial-gradient(1.5px 1.5px at 15% 85%, rgba(200,160,255,0.2), transparent),
+    radial-gradient(2px 2px at 45% 45%, rgba(255,255,255,0.18), transparent),
+    radial-gradient(1.5px 1.5px at 90% 10%, rgba(255,215,0,0.2), transparent),
     linear-gradient(160deg, #150e25 0%, #1a0e30 40%, #100a20 100%);
 }
 
 html[data-theme="chibi"][data-time="morning"] {
-  --color-bg-dark: #251a3a;
+  --color-bg-dark: rgba(37, 26, 58, 0.7);
   --ambient-overlay: rgba(255, 200, 150, 0.04);
 }
 
 html[data-theme="chibi"][data-time="evening"] {
-  --color-bg-dark: #201535;
+  --color-bg-dark: rgba(32, 21, 53, 0.7);
   --color-border: #e0b800;
   --chibi-gold: #e0b800;
   --ambient-overlay: rgba(255, 160, 100, 0.04);
@@ -495,9 +503,9 @@ html[data-theme="chibi"][data-time="evening"] {
    ═══════════════════════════════════════════════════════════════ */
 
 html[data-theme="hybrid"] {
-  --color-bg-dark: #060a10;
-  --color-bg-panel: rgba(12, 18, 30, 0.85);
-  --color-bg-sidebar: rgba(16, 24, 40, 0.9);
+  --color-bg-dark: rgba(6, 10, 16, 0.6);
+  --color-bg-panel: rgba(12, 18, 30, 0.7);
+  --color-bg-sidebar: rgba(16, 24, 40, 0.8);
   --color-border: #3b82f6;
   --color-border-muted: #1e3a5f;
   --color-text: #d0e4ff;
@@ -537,19 +545,9 @@ html[data-theme="hybrid"] {
   --hud-neon: #3b82f6;
 }
 
-/* Animated grid background */
-html[data-theme="hybrid"] .layout::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background:
-    linear-gradient(rgba(59,130,246,0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(59,130,246,0.04) 1px, transparent 1px),
-    radial-gradient(ellipse at 30% 50%, rgba(59,130,246,0.06) 0%, transparent 60%),
-    linear-gradient(180deg, #060a10 0%, #0a0e18 50%, #060a10 100%);
-  background-size: 40px 40px, 40px 40px, 100% 100%, 100% 100%;
-  animation: hud-grid-scroll 20s linear infinite;
+/* Canvas handles the animated starfield; layout is transparent dark */
+html[data-theme="hybrid"] .layout {
+  background: transparent;
 }
 
 /* Glass panels with blur + neon glow border */
@@ -796,7 +794,20 @@ html[data-theme="hybrid"] .kitchen-grid,
 html[data-theme="hybrid"] .office-grid {
   border: 1px solid rgba(59, 130, 246, 0.12);
   border-radius: 2px;
-  background: rgba(59, 130, 246, 0.02);
+  background: rgba(6, 10, 16, 0.5);
+}
+
+/* All surfaces semi-transparent so starfield shows through */
+html[data-theme="hybrid"] .top-bar,
+html[data-theme="hybrid"] .model-bar,
+html[data-theme="hybrid"] .bottom-bar {
+  background: rgba(8, 14, 24, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+html[data-theme="hybrid"] .main-content__view {
+  background: transparent;
 }
 
 /* Quest log — HUD panel */
@@ -812,13 +823,16 @@ html[data-theme="hybrid"] .quest-log {
 /* Model bar — glass */
 html[data-theme="hybrid"] .model-bar {
   border-bottom: 1px solid rgba(59, 130, 246, 0.15);
-  background: rgba(59, 130, 246, 0.03);
+  background: rgba(8, 14, 24, 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 /* HUD Keyframes */
-@keyframes hud-grid-scroll {
-  0% { background-position: 0 0, 0 0, 0 0, 0 0; }
-  100% { background-position: 0 40px, 40px 0, 0 0, 0 0; }
+@keyframes hud-nebula-drift {
+  0% { opacity: 0.6; transform: scale(1) translate(0, 0); }
+  50% { opacity: 1; transform: scale(1.1) translate(2%, -1%); }
+  100% { opacity: 0.7; transform: scale(1.05) translate(-1%, 2%); }
 }
 
 @keyframes hud-scan {
@@ -844,21 +858,21 @@ html[data-theme="hybrid"] .room {
 
 /* Hybrid + Day/Night composites */
 html[data-theme="hybrid"][data-time="night"] {
-  --color-bg-dark: #030508;
-  --color-bg-panel: rgba(8, 12, 22, 0.9);
-  --color-bg-sidebar: rgba(10, 16, 30, 0.92);
+  --color-bg-dark: rgba(3, 5, 8, 0.6);
+  --color-bg-panel: rgba(8, 12, 22, 0.75);
+  --color-bg-sidebar: rgba(10, 16, 30, 0.8);
   --color-border: #2563eb;
   --hud-glow: rgba(37, 99, 235, 0.35);
   --ambient-overlay: rgba(20, 50, 180, 0.06);
 }
 
 html[data-theme="hybrid"][data-time="morning"] {
-  --color-bg-dark: #080c14;
+  --color-bg-dark: rgba(8, 12, 20, 0.6);
   --ambient-overlay: rgba(200, 160, 80, 0.02);
 }
 
 html[data-theme="hybrid"][data-time="evening"] {
-  --color-bg-dark: #060a10;
+  --color-bg-dark: rgba(6, 10, 16, 0.6);
   --color-border: #2563eb;
   --hud-glow: rgba(37, 99, 235, 0.3);
   --ambient-overlay: rgba(200, 120, 50, 0.02);
@@ -875,6 +889,14 @@ canvas {
 html[data-theme="chibi"] img,
 html[data-theme="hybrid"] img {
   image-rendering: auto;
+}
+
+/* Make body transparent so layout starfield backgrounds are visible */
+html[data-theme="chibi"],
+html[data-theme="chibi"] body,
+html[data-theme="hybrid"],
+html[data-theme="hybrid"] body {
+  background-color: transparent;
 }
 
 * {
@@ -920,6 +942,7 @@ body {
   min-height: 0;
   overflow: hidden;
   position: relative;
+  z-index: 1;
 }
 
 .layout__main {

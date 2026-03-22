@@ -6,26 +6,28 @@ import { BottomBar } from "./BottomBar";
 import { ModelProvider, ModelBar } from "./ModelBar";
 import { FilterProvider } from "./FilterContext";
 import { DayNightCycle } from "./DayNightCycle";
-import { ThemeProvider } from "./ThemeProvider";
+import { ThemeProvider, useTheme } from "./ThemeProvider";
 import { useEasterEggs } from "./EasterEggs";
 import { useDashboardContext } from "./AgentsProvider";
 import { MemoryVault } from "./MemoryVault";
+import { StarfieldCanvas } from "./StarfieldCanvas";
 
 const EggContext = createContext<(eggId: string) => void>(() => {});
 export const useEggTrigger = () => useContext(EggContext);
 
-export function Layout({ children }: { children: React.ReactNode }) {
+function LayoutInner({ children }: { children: React.ReactNode }) {
   const { agents, sprint } = useDashboardContext();
   const { triggerEgg, EggPopup } = useEasterEggs();
   const [vaultOpen, setVaultOpen] = useState(false);
+  const { theme } = useTheme();
 
   return (
     <EggContext.Provider value={triggerEgg}>
-      <ThemeProvider>
       <ModelProvider>
         <FilterProvider agents={agents ?? []}>
           <div className="layout">
             <DayNightCycle />
+            {theme === "hybrid" && <StarfieldCanvas />}
             <TopBar onEgg={triggerEgg} onOpenVault={() => setVaultOpen(true)} />
             <ModelBar />
             <BottomBar sprint={sprint} />
@@ -37,7 +39,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </FilterProvider>
       </ModelProvider>
-      </ThemeProvider>
     </EggContext.Provider>
+  );
+}
+
+export function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <ThemeProvider>
+      <LayoutInner>{children}</LayoutInner>
+    </ThemeProvider>
   );
 }
