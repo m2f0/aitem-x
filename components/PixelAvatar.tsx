@@ -1,10 +1,17 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { useTheme } from "./ThemeProvider";
+import { getAgentImagePath, getAvatarSize, type AvatarSizeVar } from "@/lib/theme";
+
 export type AvatarAnimation = "idle" | "typing" | "sipping" | "thinking" | "none";
 
 interface PixelAvatarProps {
   agentId: string;
+  /** Fixed pixel size (legacy). Prefer `sizeVar` for theme-aware sizing. */
   size?: number;
+  /** Semantic size context — reads the CSS variable for the active theme. */
+  sizeVar?: AvatarSizeVar;
   className?: string;
   animation?: AvatarAnimation;
 }
@@ -39,7 +46,46 @@ const COLORS: Record<string, string> = {
   jarvis: "#607d8b",
 };
 
-export function PixelAvatar({ agentId, size = 32, className = "", animation = "idle" }: PixelAvatarProps) {
+export function PixelAvatar({ agentId, size, sizeVar, className = "", animation = "idle" }: PixelAvatarProps) {
+  const { theme } = useTheme();
+  const [imgError, setImgError] = useState(false);
+  const [resolvedSize, setResolvedSize] = useState(() => size ?? (sizeVar ? 32 : 32));
+  const imageSrc = getAgentImagePath(theme, agentId);
+
+  useEffect(() => {
+    if (sizeVar) {
+      setResolvedSize(getAvatarSize(sizeVar));
+    } else if (size) {
+      setResolvedSize(size);
+    }
+  }, [sizeVar, size, theme]);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [theme]);
+
+  const animClass = animation !== "none" ? `pixel-avatar--${animation}` : "";
+  const classes = `pixel-avatar ${animClass} ${className}`.trim();
+
+  if (imageSrc && !imgError) {
+    return (
+      <img
+        src={imageSrc}
+        alt={agentId}
+        width={resolvedSize}
+        height={resolvedSize}
+        className={classes}
+        style={{ imageRendering: "auto", objectFit: "cover" }}
+        onError={() => setImgError(true)}
+        draggable={false}
+      />
+    );
+  }
+
+  return <SvgAvatar agentId={agentId} size={resolvedSize} className={classes} />;
+}
+
+function SvgAvatar({ agentId, size, className }: { agentId: string; size: number; className: string }) {
   const color = COLORS[agentId] ?? "#00ff88";
   const dark = adjustColor(color, -30);
 
@@ -60,14 +106,12 @@ export function PixelAvatar({ agentId, size = 32, className = "", animation = "i
     return color;
   };
 
-  const animClass = animation !== "none" ? `pixel-avatar--${animation}` : "";
-
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 8 8"
-      className={`pixel-avatar ${animClass} ${className}`.trim()}
+      className={className}
       style={{ imageRendering: "pixelated" }}
     >
       {pattern.map((row, y) =>

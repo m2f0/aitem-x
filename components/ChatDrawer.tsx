@@ -10,6 +10,19 @@ import type { ConversationMessage } from "@/lib/memory/types";
 const MIN_WIDTH = 300;
 const MAX_WIDTH_RATIO = 0.85;
 const STORAGE_KEY = "aiteam-chat-drawer-width";
+const HISTORY_KEY = "aiteam-input-history";
+
+function loadHistory(agentId: string): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = sessionStorage.getItem(`${HISTORY_KEY}-${agentId}`);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+
+function saveHistory(agentId: string, history: string[]) {
+  try { sessionStorage.setItem(`${HISTORY_KEY}-${agentId}`, JSON.stringify(history.slice(0, 50))); } catch {}
+}
 
 interface ChatDrawerProps {
   agent: Agent;
@@ -54,7 +67,7 @@ export function ChatDrawer({
   onStop,
 }: ChatDrawerProps) {
   const [input, setValue] = useState("");
-  const [inputHistory, setInputHistory] = useState<string[]>([]);
+  const [inputHistory, setInputHistory] = useState<string[]>(() => loadHistory(agent.id));
   const [historyIdx, setHistoryIdx] = useState(-1);
   const [drawerWidth, setDrawerWidth] = useState(() => {
     if (typeof window === "undefined") return 380;
@@ -102,15 +115,21 @@ export function ChatDrawer({
     }
   }, [conversation, isThinking, activeResponse?.text]);
 
-  // Focus input on agent change
+  // Focus input and reload history on agent change
   useEffect(() => {
     if (!busy) textareaRef.current?.focus();
+    setInputHistory(loadHistory(agent.id));
+    setHistoryIdx(-1);
   }, [agent.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = () => {
     const text = input.trim();
     if (!text || busy) return;
-    setInputHistory((prev) => [text, ...prev.slice(0, 49)]);
+    setInputHistory((prev) => {
+      const next = [text, ...prev.slice(0, 49)];
+      saveHistory(agent.id, next);
+      return next;
+    });
     setHistoryIdx(-1);
     setValue("");
     onSend(agent.id, text);

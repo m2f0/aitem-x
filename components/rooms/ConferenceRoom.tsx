@@ -36,7 +36,6 @@ export function ConferenceRoom({
   const hasActiveWorkflow = session?.activeWorkflow != null;
   const count = inRoom.length;
 
-  const avatarSize = count > 10 ? 24 : count > 6 ? 28 : 36;
   const bubbleSize = count > 6 ? "sm" : "md";
 
   if (count === 0 && !hasActiveWorkflow) return null;
@@ -89,7 +88,7 @@ export function ConferenceRoom({
                   </>
                 )}
                 {isThinking && <ThinkingBubble size={bubbleSize} />}
-                <PixelAvatar agentId={a.id} size={avatarSize} animation={isThinking ? "thinking" : "idle"} />
+                <PixelAvatar agentId={a.id} sizeVar="room" animation={isThinking ? "thinking" : "idle"} />
                 <span className="conference-grid__name">{a.displayName}</span>
               </div>
             );

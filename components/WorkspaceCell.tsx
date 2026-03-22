@@ -77,7 +77,7 @@ export function WorkspaceCell({
       )}
       <span className={`workspace-cell__avatar ${thinking ? "workspace-cell__avatar--thinking" : ""}`}>
         {thinking && <ThinkingBubble />}
-        <PixelAvatar agentId={agent.id} size={40} animation={thinking ? "thinking" : "idle"} />
+        <PixelAvatar agentId={agent.id} sizeVar="workspace" animation={thinking ? "thinking" : "idle"} />
       </span>
       <span className="workspace-cell__name">{agent.displayName}</span>
       <span className="workspace-cell__role">{agent.module.toUpperCase()}</span>

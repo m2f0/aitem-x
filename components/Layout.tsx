@@ -6,6 +6,7 @@ import { BottomBar } from "./BottomBar";
 import { ModelProvider, ModelBar } from "./ModelBar";
 import { FilterProvider } from "./FilterContext";
 import { DayNightCycle } from "./DayNightCycle";
+import { ThemeProvider } from "./ThemeProvider";
 import { useEasterEggs } from "./EasterEggs";
 import { useDashboardContext } from "./AgentsProvider";
 import { MemoryVault } from "./MemoryVault";
@@ -20,6 +21,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <EggContext.Provider value={triggerEgg}>
+      <ThemeProvider>
       <ModelProvider>
         <FilterProvider agents={agents ?? []}>
           <div className="layout">
@@ -35,6 +37,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </FilterProvider>
       </ModelProvider>
+      </ThemeProvider>
     </EggContext.Provider>
   );
 }

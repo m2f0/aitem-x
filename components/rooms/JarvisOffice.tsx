@@ -108,7 +108,7 @@ export function JarvisOffice({
                     </>
                   )}
                   {isThinking && <ThinkingBubble size="sm" />}
-                  <PixelAvatar agentId={a.id} size={32} animation={isThinking ? "thinking" : "typing"} />
+                  <PixelAvatar agentId={a.id} sizeVar="room" animation={isThinking ? "thinking" : "typing"} />
                   <span className="office-grid__name">{a.displayName}</span>
                   <span className="office-grid__activity">{getActivity(a.id)}</span>
                 </div>

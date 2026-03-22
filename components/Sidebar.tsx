@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { Agent, BmadModule } from "@/lib/types";
 import { PixelAvatar } from "./PixelAvatar";
+
+const SIDEBAR_KEY = "aiteam-sidebar-collapsed";
 
 const MODULE_ORDER: BmadModule[] = ["core", "bmm", "bmgd", "bmb"];
 
@@ -80,7 +82,7 @@ function ModuleSection({ module, agents, selectedAgentId, onSelectAgent, onAgent
                 title={agent.name}
               >
                 <span className="sidebar-agent__avatar">
-                  <PixelAvatar agentId={agent.id} size={24} />
+                  <PixelAvatar agentId={agent.id} sizeVar="sidebar" />
                 </span>
                 <div className="sidebar-agent__info">
                   <span className="sidebar-agent__name">{agent.displayName}</span>
@@ -99,6 +101,14 @@ function ModuleSection({ module, agents, selectedAgentId, onSelectAgent, onAgent
 
 export function Sidebar({ agents, selectedAgentId, onSelectAgent, onAgentContextMenu }: SidebarProps) {
   const [search, setSearch] = useState("");
+  const [collapsed, setSidebarCollapsed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem(SIDEBAR_KEY) === "true";
+  });
+
+  useEffect(() => {
+    localStorage.setItem(SIDEBAR_KEY, String(collapsed));
+  }, [collapsed]);
 
   const query = search.trim().toLowerCase();
 
@@ -121,44 +131,56 @@ export function Sidebar({ agents, selectedAgentId, onSelectAgent, onAgentContext
   const totalFiltered = Object.values(byModule).reduce((s, arr) => s + arr.length, 0);
 
   return (
-    <aside className="sidebar">
-      <div className="sidebar__header">
-        <span className="sidebar__title">AGENTS</span>
-        <span className="sidebar__total">{agents.length}</span>
-      </div>
+    <aside className={`sidebar ${collapsed ? "sidebar--collapsed" : ""}`}>
+      <button
+        className="sidebar__toggle"
+        onClick={() => setSidebarCollapsed((v) => !v)}
+        title={collapsed ? "Expandir painel" : "Recolher painel"}
+      >
+        {collapsed ? "▶" : "◀"}
+      </button>
 
-      <div className="sidebar__search-wrap">
-        <input
-          className="sidebar__search"
-          type="text"
-          placeholder="Filtrar..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        {search && (
-          <button className="sidebar__search-clear" onClick={() => setSearch("")} title="Limpar">
-            ✕
-          </button>
-        )}
-      </div>
+      {!collapsed && (
+        <>
+          <div className="sidebar__header">
+            <span className="sidebar__title">AGENTS</span>
+            <span className="sidebar__total">{agents.length}</span>
+          </div>
 
-      <div className="sidebar__groups">
-        {query && totalFiltered === 0 && (
-          <div className="sidebar__empty">Nenhum agente encontrado</div>
-        )}
-        {MODULE_ORDER.map((m) =>
-          byModule[m].length > 0 ? (
-            <ModuleSection
-              key={m}
-              module={m}
-              agents={byModule[m]}
-              selectedAgentId={selectedAgentId}
-              onSelectAgent={onSelectAgent}
-              onAgentContextMenu={onAgentContextMenu}
+          <div className="sidebar__search-wrap">
+            <input
+              className="sidebar__search"
+              type="text"
+              placeholder="Filtrar..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
             />
-          ) : null
-        )}
-      </div>
+            {search && (
+              <button className="sidebar__search-clear" onClick={() => setSearch("")} title="Limpar">
+                ✕
+              </button>
+            )}
+          </div>
+
+          <div className="sidebar__groups">
+            {query && totalFiltered === 0 && (
+              <div className="sidebar__empty">Nenhum agente encontrado</div>
+            )}
+            {MODULE_ORDER.map((m) =>
+              byModule[m].length > 0 ? (
+                <ModuleSection
+                  key={m}
+                  module={m}
+                  agents={byModule[m]}
+                  selectedAgentId={selectedAgentId}
+                  onSelectAgent={onSelectAgent}
+                  onAgentContextMenu={onAgentContextMenu}
+                />
+              ) : null
+            )}
+          </div>
+        </>
+      )}
     </aside>
   );
 }

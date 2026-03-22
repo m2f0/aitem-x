@@ -28,7 +28,7 @@ export function AgentListItem({ agent, selected, onClick }: AgentListItemProps) 
     >
       {hasProblem && <span className="agent-item__badge">✕</span>}
       <span className="agent-item__avatar">
-        <PixelAvatar agentId={agent.id} size={32} />
+        <PixelAvatar agentId={agent.id} sizeVar="list" />
       </span>
       <div className="agent-item__info">
         <div className="agent-item__header">

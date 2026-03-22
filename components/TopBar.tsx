@@ -7,6 +7,9 @@ import {
   startBgm, stopBgm, isBgmPlaying, getBgmPreference,
 } from "@/lib/sound";
 import { APP_VERSION } from "@/lib/version";
+import { ThemePicker } from "./ThemePicker";
+import { useTheme } from "./ThemeProvider";
+import { getThemeMeta } from "@/lib/theme";
 
 interface TopBarProps {
   onEgg?: (eggId: string) => void;
@@ -15,6 +18,8 @@ interface TopBarProps {
 
 export function TopBar({ onEgg, onOpenVault }: TopBarProps) {
   const { config } = useDashboardContext();
+  const { theme } = useTheme();
+  const themeMeta = getThemeMeta(theme);
   const [time, setTime] = useState("");
   const [muted, setMutedState] = useState(true);
   const [bgmOn, setBgmOn] = useState(false);
@@ -73,7 +78,11 @@ export function TopBar({ onEgg, onOpenVault }: TopBarProps) {
   return (
     <header className="top-bar">
       <span className="top-bar__title" onClick={() => onEgg?.("title")} style={{ cursor: "pointer" }}>
-        AITEAM-X Beta v{APP_VERSION}
+        {themeMeta.logo ? (
+          <img src={themeMeta.logo} alt="AITEAM-X" className="top-bar__logo" draggable={false} />
+        ) : (
+          <>AITEAM-X Beta v{APP_VERSION}</>
+        )}
       </span>
       <div className="top-bar__actions">
         <button
@@ -100,6 +109,7 @@ export function TopBar({ onEgg, onOpenVault }: TopBarProps) {
             🧠
           </button>
         )}
+        <ThemePicker />
         <span className="top-bar__clock" onClick={() => onEgg?.("clock")} style={{ cursor: "pointer" }}>TIME {time}</span>
       </div>
     </header>

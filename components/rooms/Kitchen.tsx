@@ -95,7 +95,7 @@ export function Kitchen({
                     </span>
                   )}
                   {isThinking && <ThinkingBubble size="sm" />}
-                  <PixelAvatar agentId={a.id} size={32} animation={isThinking ? "thinking" : "sipping"} />
+                  <PixelAvatar agentId={a.id} sizeVar="room" animation={isThinking ? "thinking" : "sipping"} />
                   <span className="kitchen-grid__name">{a.displayName}</span>
                   <span className="kitchen-grid__activity">{getActivity(a.id)}</span>
                 </div>
