@@ -141,7 +141,8 @@ export function parseAgentPersona(agentId: string): AgentPersona | null {
 }
 
 export function parseModuleConfig(module: string): BmadModuleConfig {
-  const bmadRoot = path.resolve(loadConfig().bmadRoot, "bmad");
+  const appConfig = loadConfig();
+  const bmadRoot = path.resolve(appConfig.bmadRoot, "bmad");
   const configPath = path.join(bmadRoot, module, "config.yaml");
   const defaults: BmadModuleConfig = {
     userName: "User",
@@ -158,15 +159,21 @@ export function parseModuleConfig(module: string): BmadModuleConfig {
     };
 
     return {
-      userName: get("user_name") || defaults.userName,
+      // aiteam.config.json user/language/projectName take priority over BMAD yaml
+      userName: appConfig.user || get("user_name") || defaults.userName,
       communicationLanguage:
-        get("communication_language") || defaults.communicationLanguage,
+        appConfig.language || get("communication_language") || defaults.communicationLanguage,
       documentOutputLanguage:
         get("document_output_language") || defaults.documentOutputLanguage,
-      projectName: get("project_name") || defaults.projectName,
+      projectName: appConfig.projectName || get("project_name") || defaults.projectName,
     };
   } catch {
-    return defaults;
+    return {
+      userName: appConfig.user || defaults.userName,
+      communicationLanguage: appConfig.language || defaults.communicationLanguage,
+      documentOutputLanguage: defaults.documentOutputLanguage,
+      projectName: appConfig.projectName || defaults.projectName,
+    };
   }
 }
 

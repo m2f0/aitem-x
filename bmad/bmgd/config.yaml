@@ -12,7 +12,7 @@ specified_framework:
   - godot
 
 # Core Configuration Values
-user_name: MaMFLux
+user_name: Mario
 communication_language: pt-br
 document_output_language: pt-br
 output_folder: '{project-root}/docs'

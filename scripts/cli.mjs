@@ -6,7 +6,7 @@
  *   npx aiteam-x@latest           → instala no diretório atual
  *   npx aiteam-x@latest meu-projeto → cria em meu-projeto/
  *
- * Fluxo: degit (baixa template) → mescla arquivos → npm install → npm run setup → npm run dev
+ * Fluxo: degit (baixa template) → mescla arquivos → npm install → npm run setup (abre browser)
  */
 
 import { execSync, spawn } from "child_process";
@@ -63,8 +63,6 @@ function mergePackageJson(templatePath, targetPath) {
   console.log(C.dim("     package.json mesclado (deps + scripts adicionados)"));
 }
 
-// Directories that are AITeam's internal code and should always be updated.
-// User customizations live in public/, bmad/, .memory/ — those are preserved.
 const ALWAYS_UPDATE_DIRS = new Set(["lib", "app", "scripts", "components"]);
 
 function copyMerge(src, dest, forceOverwrite = false) {
@@ -76,13 +74,12 @@ function copyMerge(src, dest, forceOverwrite = false) {
     const destPath = path.join(dest, entry.name);
     if (entry.isDirectory()) {
       fs.mkdirSync(destPath, { recursive: true });
-      // Force overwrite inside AITeam's internal directories
       copyMerge(srcPath, destPath, forceOverwrite || ALWAYS_UPDATE_DIRS.has(entry.name));
     } else if (entry.name === "package.json" && fs.existsSync(destPath)) {
       mergePackageJson(srcPath, destPath);
     } else if (entry.name === "tsconfig.json" && fs.existsSync(destPath)) {
       fs.copyFileSync(srcPath, destPath);
-      console.log(C.dim("     tsconfig.json atualizado (necessário para o Next.js)"));
+      console.log(C.dim("     tsconfig.json atualizado"));
     } else if (entry.name === "next.config.ts" && fs.existsSync(destPath)) {
       fs.copyFileSync(srcPath, destPath);
       console.log(C.dim("     next.config.ts atualizado"));
@@ -106,14 +103,6 @@ function checkNotRoot() {
   console.log(C.yellow("  pertençam ao root, causando erros de permissão depois.\n"));
   console.log("  " + C.bold("Use sem sudo:"));
   console.log("  " + C.cyan("npx aiteam-x@latest") + "\n");
-
-  const realUser = process.env.SUDO_USER;
-  if (realUser) {
-    console.log("  " + C.dim(`(detectado: sudo de ${realUser})`));
-    console.log("  " + C.dim("Se precisar de permissão para instalar globalmente:"));
-    console.log("  " + C.dim("npm config set prefix ~/.npm-global\n"));
-  }
-
   process.exit(1);
 }
 
@@ -124,9 +113,9 @@ async function main() {
   const cwd       = process.cwd();
   const absTarget = path.resolve(cwd, targetDir);
 
-  console.log("\n" + C.bold(C.cyan("╔══════════════════════════════════╗")));
-  console.log(C.bold(C.cyan("║  AITEAM-X — Instalação rápida    ║")));
-  console.log(C.bold(C.cyan("╚══════════════════════════════════╝")) + "\n");
+  console.log("\n" + C.bold(C.cyan("╔══════════════════════════════════════╗")));
+  console.log(C.bold(C.cyan("║  AITEAM-X — Instalação v0.11.0       ║")));
+  console.log(C.bold(C.cyan("╚══════════════════════════════════════╝")) + "\n");
 
   const empty   = isDirEmpty(absTarget);
   const hasBmad = !empty && detectBmad(absTarget);
@@ -170,20 +159,17 @@ async function main() {
     execSync("npm install --legacy-peer-deps", { stdio: "inherit", cwd: absTarget });
     console.log(C.green("   ✓ Dependências instaladas\n"));
 
-    console.log(C.bold(`${n + 1}. Executando wizard de configuração...`));
-    execSync("npm run setup", { stdio: "inherit", cwd: absTarget });
-    console.log(C.green("   ✓ Configuração concluída\n"));
+    console.log(C.bold(`${n + 1}. Abrindo wizard de configuração no navegador...`));
+    console.log(C.dim("   O setup será feito no browser. O servidor será iniciado automaticamente.\n"));
 
-    console.log(C.bold(`${n + 2}. Iniciando servidor de desenvolvimento...`));
-    console.log(C.dim("   Acesse http://localhost:3000 quando estiver pronto.\n"));
-
-    const child = spawn("npm", ["run", "aiteam"], {
+    // npm run setup starts the server + opens browser + waits for completion
+    const child = spawn("npm", ["run", "setup"], {
       stdio: "inherit",
       cwd: absTarget,
       shell: true,
     });
     child.on("error", (err) => {
-      console.error(C.yellow("Erro ao iniciar servidor:"), err.message);
+      console.error(C.yellow("Erro ao iniciar setup:"), err.message);
       process.exit(1);
     });
     child.on("exit", (code) => process.exit(code ?? 0));

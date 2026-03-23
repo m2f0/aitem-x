@@ -5280,6 +5280,176 @@ body {
   border: 1px solid var(--color-accent-red, #ff4757);
 }
 
+/* ── Wizard: Section groups ── */
+.wizard-section {
+  border: 1px solid var(--color-border-muted, #533483);
+  padding: 16px;
+  margin-bottom: 16px;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.wizard-section-title {
+  font-family: var(--font-pixel, monospace);
+  font-size: 0.85rem;
+  color: var(--color-accent-green, #00ff88);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  padding: 0 8px;
+}
+
+.wizard-section-desc {
+  font-family: var(--font-pixel, monospace);
+  font-size: 0.8rem;
+  color: var(--color-text-muted, #a0a0a0);
+  margin: 0 0 12px;
+}
+
+.wizard-field-hint {
+  grid-column: 2;
+  font-size: 0.75rem;
+  color: var(--color-text-muted, #888);
+  margin-top: 2px;
+}
+
+.wizard-field--inline {
+  grid-template-columns: 1fr 200px;
+}
+
+.wizard-field-count {
+  font-size: 0.7rem;
+  color: var(--color-text-muted, #888);
+  margin-left: 8px;
+  font-weight: normal;
+}
+
+/* ── Wizard: Saving phase ── */
+.wizard-phase--saving {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  gap: 16px;
+}
+
+.wizard-saving-spinner {
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--color-border-muted, #533483);
+  border-top-color: var(--color-accent-green, #00ff88);
+  border-radius: 50%;
+  animation: wizSpin 0.8s linear infinite;
+}
+
+@keyframes wizSpin {
+  to { transform: rotate(360deg); }
+}
+
+.wizard-saving-label {
+  font-family: var(--font-pixel, monospace);
+  font-size: 1.1rem;
+  color: var(--color-accent-green, #00ff88);
+}
+
+.wizard-saving-steps {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wizard-saving-steps li {
+  font-family: var(--font-pixel, monospace);
+  font-size: 0.8rem;
+  color: var(--color-text-muted, #a0a0a0);
+}
+
+.wizard-saving-steps li::before {
+  content: "▸ ";
+  color: var(--color-accent-green, #00ff88);
+}
+
+/* ── Wizard: Done phase ── */
+.wizard-phase--done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  opacity: 0;
+  transform: scale(0.95);
+  transition: opacity 0.4s, transform 0.4s;
+}
+
+.wizard-phase--done.wizard-phase--visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.wizard-done-icon {
+  font-size: 3rem;
+  color: var(--color-accent-green, #00ff88);
+  animation: wizCheckPulse 0.5s ease-out;
+  margin-bottom: 8px;
+}
+
+.wizard-done-title {
+  font-family: var(--font-pixel, monospace);
+  font-size: 1.5rem;
+  color: var(--color-accent-green, #00ff88);
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  margin: 0 0 20px;
+}
+
+.wizard-done-summary {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.wizard-done-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  font-family: var(--font-pixel, monospace);
+  font-size: 0.85rem;
+}
+
+.wizard-done-label {
+  color: var(--color-text-muted, #a0a0a0);
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 1px;
+}
+
+.wizard-done-value {
+  color: var(--color-text, #eaeaea);
+}
+
+.wizard-btn--large {
+  padding: 12px 32px;
+  font-size: 1.1rem;
+}
+
+.wizard-done-note {
+  margin-top: 16px;
+  font-family: var(--font-pixel, monospace);
+  font-size: 0.8rem;
+  color: #ffaa00;
+  max-width: 400px;
+}
+
+.wizard-done-note a {
+  color: var(--color-accent-green, #00ff88);
+  text-decoration: underline;
+}
+
 /* prefers-reduced-motion: desabilita todas animações */
 @media (prefers-reduced-motion: reduce) {
   .setup-wizard * {
