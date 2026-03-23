@@ -1,6 +1,7 @@
 # Project Memory: <nome do projeto>
 
 Contexto compartilhado injetado em todos os agentes a cada nova sessão.
+Os agentes devem atualizar este arquivo conforme aprendem sobre o projeto.
 
 ## Stack & Architecture
 - Framework: ...

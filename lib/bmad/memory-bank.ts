@@ -199,11 +199,11 @@ export function initProjectMemory(projectName: string): void {
 
   const content = `# Project Memory: ${projectName}
 
+Contexto compartilhado injetado em todos os agentes a cada nova sessão.
+Os agentes devem atualizar este arquivo conforme aprendem sobre o projeto.
+
 ## Stack & Architecture
-- Framework: Next.js (App Router) + TypeScript
-- UI: Pixel art dashboard com VT323 font
-- Agents: BMAD Method framework
-- Backend: Cursor Agent CLI para interação com agentes
+(Preencher com a stack real do projeto após primeira análise)
 
 ## Decisões Técnicas
 

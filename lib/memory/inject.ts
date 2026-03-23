@@ -8,7 +8,7 @@ import { recover } from "./session";
 
 const TOKEN_BUDGET = 2000;
 
-function memoryDir(): string {
+export function memoryDir(): string {
   return process.env.MEMORY_DIR_OVERRIDE ?? path.resolve(process.cwd(), ".memory");
 }
 
@@ -127,4 +127,92 @@ export function buildTextBlock(ctx: InjectContext): string {
 
   lines.push("\n---\n");
   return lines.join("\n");
+}
+
+/**
+ * Build instructions telling agents HOW and WHERE to persist memories.
+ * Agents have file-system access (Cursor CLI --trust / ACP auto-approve),
+ * so they can write directly to .memory/ files.
+ */
+export function buildMemoryInstructions(agentId: string): string {
+  const dir = memoryDir();
+  const agentVaultDir = path.join(dir, agentId);
+  const projFile = path.join(dir, "_project.md");
+
+  return [
+    "## MEMORY SYSTEM — How to Save Memories",
+    "",
+    "You have REAL access to the file system. When asked to save, learn, or remember something,",
+    "you MUST actually write to files. Do NOT just say you will — DO it using file write/edit tools.",
+    "",
+    "### Shared Project Memory (all agents read this)",
+    `File: ${projFile}`,
+    "Format: Markdown with sections ## Stack & Architecture, ## Decisões Técnicas, ## Preferências do Usuário, ## Notas Importantes",
+    "Use this for project-wide context: tech stack, architecture decisions, user preferences, conventions.",
+    "",
+    "### Your Personal Vault (per-agent, per-category)",
+    `Directory: ${agentVaultDir}/`,
+    "Categories (one .md file each): decisions.md, lessons.md, tasks.md, projects.md, handoffs.md",
+    "Entry format:",
+    "```",
+    "<!-- id:TIMESTAMP -->",
+    "## YYYY-MM-DDTHH:MM · #tag1 #tag2",
+    "",
+    "Content here.",
+    "",
+    "---",
+    "```",
+    "Create the directory and file if they don't exist.",
+    "Prepend new entries at the top of the file (newest first).",
+    "",
+    "### When to Save",
+    "- User explicitly asks to save/learn/remember → ALWAYS write to files",
+    "- Important decision made → write to decisions.md",
+    "- Lesson learned from an error or analysis → write to lessons.md",
+    "- Session ending → write a handoff summary to handoffs.md",
+    "- Project analysis completed → update _project.md with findings",
+    "",
+    "CRITICAL: Actually use your file write tools. The user WILL check if files were written.",
+    "---",
+  ].join("\n");
+}
+
+/**
+ * Build a block that tells agents what the HOST project is and what to focus on.
+ * When AITeam-X is installed inside another project, agents must analyze the
+ * host project's code, not the AITeam-X dashboard infrastructure.
+ */
+export function buildProjectScopeBlock(projectName: string, workspace: string): string {
+  const isOwnProject = !projectName || projectName === "AITEAM-X" || projectName === "aiteam-x";
+
+  if (isOwnProject) return "";
+
+  return [
+    "## PROJECT SCOPE — IMPORTANT",
+    "",
+    `The project you are working on is "${projectName}", located at: ${workspace}`,
+    "",
+    "AITeam-X is the DASHBOARD/TOOL you are running inside. It is NOT the project.",
+    "When the user asks to analyze, review, or work on 'the project' or 'our project',",
+    "they mean the HOST project — NOT the AITeam-X dashboard code.",
+    "",
+    "### Directories to IGNORE (AITeam-X infrastructure):",
+    "- app/ (Next.js pages/routes for the dashboard UI)",
+    "- components/ (React components for the dashboard)",
+    "- lib/ (AITeam-X backend libraries)",
+    "- scripts/ (AITeam-X CLI and setup scripts)",
+    "- .memory/ (AITeam-X memory system storage)",
+    "- docs/ that are about AITeam-X itself (architecture.md, user-guide.md, etc.)",
+    "",
+    "### Directories to FOCUS ON (the host project):",
+    "- src/ (if present — main source code)",
+    "- Any directories NOT listed above",
+    "- The host project's own config files (not aiteam.config.json, not next.config.ts from AITeam-X)",
+    "- bmad/ and .cursor/rules/bmad/ (BMAD agent definitions — these ARE relevant)",
+    "",
+    "When analyzing the project, start by understanding the host project's structure,",
+    "its package.json dependencies (ignoring AITeam-X deps like next, react, three),",
+    "and its own source code.",
+    "---",
+  ].join("\n");
 }

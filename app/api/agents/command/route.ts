@@ -17,7 +17,7 @@ import {
   setChatId,
   clearChatId,
 } from "@/lib/bmad/chat-sessions";
-import { buildContext, buildTextBlock } from "@/lib/memory/inject";
+import { buildContext, buildTextBlock, buildMemoryInstructions, buildProjectScopeBlock } from "@/lib/memory/inject";
 import type { ConversationMessage } from "@/lib/memory/types";
 import { MODEL_OPTIONS, BRIDGE_MODEL_ID, isAcpModel, getAcpModelSlug } from "@/lib/model-config";
 import { acpManager } from "@/lib/acp-manager";
@@ -577,10 +577,15 @@ export async function POST(req: NextRequest) {
       const injectCtx = await buildContext(agentId, command, { recovering, recoverySnapshot });
       const memory = buildTextBlock(injectCtx);
       const sessionContext = buildSessionContextBlock();
+      const memoryInstructions = buildMemoryInstructions(agentId);
+      const appConfig = loadConfig();
+      const projectScope = buildProjectScopeBlock(appConfig.projectName, WORKSPACE);
 
       const systemParts: string[] = [];
       if (mdcContent) systemParts.push(mdcContent);
+      if (projectScope) systemParts.push(projectScope);
       if (memory) systemParts.push(memory);
+      systemParts.push(memoryInstructions);
       if (sessionContext) systemParts.push(sessionContext);
       const systemPrompt = systemParts.join("\n\n");
 
@@ -612,10 +617,15 @@ export async function POST(req: NextRequest) {
         const mdcContent = getAgentMdcContent(agentId);
         const injectCtx = await buildContext(agentId, command, { recovering, recoverySnapshot });
         const memory = buildTextBlock(injectCtx);
+        const memoryInstructions = buildMemoryInstructions(agentId);
+        const appConfig = loadConfig();
+        const projectScope = buildProjectScopeBlock(appConfig.projectName, WORKSPACE);
 
         const parts: string[] = [];
         if (mdcContent) parts.push(mdcContent);
+        if (projectScope) parts.push(projectScope);
         if (memory) parts.push(memory);
+        parts.push(memoryInstructions);
         if (sessionContext) parts.push(sessionContext);
         parts.push(`---\nUser message:\n${command}`);
 

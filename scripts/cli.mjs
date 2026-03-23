@@ -92,6 +92,28 @@ function copyMerge(src, dest, forceOverwrite = false) {
   }
 }
 
+function fixDegitCache() {
+  if (process.platform === "win32") return;
+  const degitDir = path.join(os.homedir(), ".degit");
+  if (!fs.existsSync(degitDir)) return;
+  try {
+    fs.accessSync(degitDir, fs.constants.W_OK);
+    const testFile = path.join(degitDir, ".aiteam-write-test");
+    fs.writeFileSync(testFile, "");
+    fs.unlinkSync(testFile);
+  } catch {
+    console.log(C.yellow("  ⚠  Cache do degit (~/.degit) sem permissão de escrita."));
+    console.log(C.dim("     Provavelmente criado por uma execução anterior com sudo."));
+    console.log(C.dim("     Removendo cache para permitir o download...\n"));
+    try {
+      execSync(`rm -rf "${degitDir}"`, { stdio: "ignore" });
+    } catch {
+      console.log(C.yellow("     Não foi possível remover ~/.degit automaticamente."));
+      console.log(C.yellow("     Execute manualmente: sudo rm -rf ~/.degit\n"));
+    }
+  }
+}
+
 function checkNotRoot() {
   if (process.platform === "win32") return;
   if (process.getuid?.() !== 0) return;
@@ -106,15 +128,15 @@ function checkNotRoot() {
   process.exit(1);
 }
 
-async function main() {
-  checkNotRoot();
+checkNotRoot();
 
+async function main() {
   const targetDir = process.argv[2] || ".";
   const cwd       = process.cwd();
   const absTarget = path.resolve(cwd, targetDir);
 
   console.log("\n" + C.bold(C.cyan("╔══════════════════════════════════════╗")));
-  console.log(C.bold(C.cyan("║  AITEAM-X — Instalação v0.11.1       ║")));
+  console.log(C.bold(C.cyan("║  AITEAM-X — Instalação v0.12.0       ║")));
   console.log(C.bold(C.cyan("╚══════════════════════════════════════╝")) + "\n");
 
   const empty   = isDirEmpty(absTarget);
@@ -142,7 +164,26 @@ async function main() {
 
   try {
     console.log(C.bold("1. Baixando template AITEAM-X..."));
-    execSync(`npx degit@latest ${REPO} "${tmpDir}" --force`, { stdio: "inherit", cwd });
+    fixDegitCache();
+    let downloaded = false;
+    try {
+      execSync(`npx degit@latest ${REPO} "${tmpDir}" --force`, { stdio: "inherit", cwd });
+      downloaded = true;
+    } catch (degitErr) {
+      console.log(C.yellow("\n   degit falhou, tentando download direto...\n"));
+    }
+    if (!downloaded) {
+      try {
+        execSync(
+          `curl -sL "https://github.com/INOSX/AITeam/archive/main.tar.gz" | tar -xz --strip-components=1 -C "${tmpDir}"`,
+          { stdio: "inherit" },
+        );
+      } catch {
+        console.error(C.yellow("\n   Download direto também falhou."));
+        console.error(C.yellow("   Verifique sua conexão e tente novamente.\n"));
+        process.exit(1);
+      }
+    }
     console.log(C.green("   ✓ Template baixado\n"));
 
     if (!empty) {
