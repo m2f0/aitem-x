@@ -62,12 +62,22 @@ interface RecoverData {
 
 let responseCounter = 0;
 
+interface ToolCallEvent {
+  subtype: string;
+  callId: string;
+  tool: string;
+  summary: string;
+  detail?: string;
+  exitCode?: number;
+}
+
 interface StreamCallbacks {
   onChunk: (text: string) => void;
   onThinking: (text: string) => void;
   onStatus: (text: string) => void;
   onDone: (data: { agentName: string; fullText: string; sideEffect?: string; tokensIn?: number; tokensOut?: number }) => void;
   onError: (text: string) => void;
+  onToolCall?: (data: ToolCallEvent) => void;
 }
 
 async function streamCommandToAgent(
@@ -122,6 +132,7 @@ async function streamCommandToAgent(
             else if (event.type === "status") callbacks.onStatus(event.text);
             else if (event.type === "done") callbacks.onDone(event);
             else if (event.type === "error") callbacks.onError(event.text);
+            else if (event.type === "tool_call") callbacks.onToolCall?.(event as ToolCallEvent);
           } catch { /* skip malformed events */ }
         }
       }
@@ -160,6 +171,7 @@ export function MainContent() {
   const [agentResponses, setAgentResponses] = useState<Map<string, AgentResponse>>(new Map());
   const [conversations, setConversations] = useState<Map<string, ConversationMessage[]>>(new Map());
   const conversationsRef = useRef<Map<string, ConversationMessage[]>>(new Map());
+  const dirtyAgentsRef = useRef<Set<string>>(new Set());
   const [agentStats, setAgentStats] = useState<Map<string, AgentStats>>(new Map());
   const agentStatsRef = useRef<Map<string, AgentStats>>(new Map());
   const abortControllers = useRef<Map<string, AbortController>>(new Map());
@@ -252,12 +264,15 @@ export function MainContent() {
 
   useEffect(() => {
     const interval = setInterval(() => {
+      const dirty = dirtyAgentsRef.current;
+      if (dirty.size === 0) return;
       const convs = conversationsRef.current;
-      if (convs.size === 0) return;
       const payload: Record<string, ConversationMessage[]> = {};
-      for (const [id, msgs] of convs.entries()) {
-        if (msgs.length > 0) payload[id] = msgs;
+      for (const id of dirty) {
+        const msgs = convs.get(id);
+        if (msgs && msgs.length > 0) payload[id] = msgs;
       }
+      dirty.clear();
       if (Object.keys(payload).length === 0) return;
       fetch("/api/memory", {
         method: "POST",
@@ -273,11 +288,13 @@ export function MainContent() {
 
   useEffect(() => {
     const handleBeforeUnload = () => {
+      const dirty = dirtyAgentsRef.current;
+      if (dirty.size === 0) return;
       const convs = conversationsRef.current;
-      if (convs.size === 0) return;
       const payload: Record<string, ConversationMessage[]> = {};
-      for (const [id, msgs] of convs.entries()) {
-        if (msgs.length > 0) payload[id] = msgs;
+      for (const id of dirty) {
+        const msgs = convs.get(id);
+        if (msgs && msgs.length > 0) payload[id] = msgs;
       }
       if (Object.keys(payload).length === 0) return;
       navigator.sendBeacon(
@@ -503,6 +520,7 @@ export function MainContent() {
 
   const syncConversations = useCallback((agentId: string, msgs: ConversationMessage[]) => {
     conversationsRef.current.set(agentId, msgs);
+    dirtyAgentsRef.current.add(agentId);
     setConversations((prev) => new Map(prev).set(agentId, msgs));
   }, []);
 
@@ -552,17 +570,25 @@ export function MainContent() {
       const pendingRecover = pendingRecoverRef.current?.agentId === agentId ? pendingRecoverRef.current : null;
       if (pendingRecover) pendingRecoverRef.current = null;
 
+      let thinkingBuf = "";
+      let thinkingFlushed = false;
+
       streamCommandToAgent(agentId, command, {
         onThinking(text) {
-          setThinkingTexts((prev) => {
-            const current = prev.get(agentId) ?? "";
-            return new Map(prev).set(agentId, current + text);
-          });
+          thinkingBuf += text;
+          setThinkingTexts((prev) => new Map(prev).set(agentId, thinkingBuf));
         },
         onStatus(text) {
           setThinkingTexts((prev) => new Map(prev).set(agentId, text));
         },
         onChunk(text) {
+          // First chunk: flush accumulated thinking as a collapsible block
+          if (!thinkingFlushed && thinkingBuf.trim()) {
+            streamedText += `\n\`\`\`thinking\n${thinkingBuf.trim()}\n\`\`\`\n`;
+            thinkingFlushed = true;
+          }
+          if (!thinkingFlushed) thinkingFlushed = true;
+
           streamedText += text;
           setStats(agentId, {
             messages: baseMessages,
@@ -652,6 +678,42 @@ export function MainContent() {
               const existing = conversationsRef.current.get(seg.agentId) ?? [];
               syncConversations(seg.agentId, [...existing, { role: "agent" as const, text: seg.message }]);
             }
+          }
+        },
+        onToolCall(data) {
+          if (!thinkingFlushed && thinkingBuf.trim()) {
+            streamedText += `\n\`\`\`thinking\n${thinkingBuf.trim()}\n\`\`\`\n`;
+            thinkingFlushed = true;
+          }
+          if (!thinkingFlushed) thinkingFlushed = true;
+
+          const tag = data.subtype === "completed" ? "tool-end" : "tool-start";
+          let line = data.tool ?? "tool";
+          if (data.summary) line += ` | ${data.summary}`;
+          if (data.subtype === "completed" && data.exitCode !== undefined) {
+            line += ` | exit ${data.exitCode}`;
+          }
+          const marker = `\n\`\`\`${tag}\n${line}\n\`\`\`\n`;
+          streamedText += marker;
+
+          setThinkingIds((prev) => {
+            const next = new Set(prev);
+            next.delete(agentId);
+            return next;
+          });
+          setStreamingIds((prev) => new Set(prev).add(agentId));
+          setAgentResponses((prev) => new Map(prev).set(agentId, {
+            text: streamedText,
+            agentName: agentId,
+            timestamp: new Date().toISOString(),
+            order,
+          }));
+          const latest = conversationsRef.current.get(agentId) ?? [];
+          const hasAgentMsg = latest.length > 0 && latest[latest.length - 1].role === "agent";
+          if (hasAgentMsg) {
+            syncConversations(agentId, [...latest.slice(0, -1), { role: "agent" as const, text: streamedText }]);
+          } else {
+            syncConversations(agentId, [...latest, { role: "agent" as const, text: streamedText }]);
           }
         },
         onError(text) {

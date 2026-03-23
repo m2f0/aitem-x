@@ -9,18 +9,36 @@ function memoryDir(): string {
 }
 
 const SECTION_MAP: Record<string, VaultCategory> = {
+  // PT
+  "decisões": "decisions",
   "decisões técnicas": "decisions",
   "notas de sessão": "lessons",
-  "contexto de projeto": "lessons",
+  "contexto de projeto": "projects",
+  "contexto": "projects",
+  "aprendizados": "lessons",
   "preferências do utilizador": "lessons",
   "preferências do usuário": "lessons",
+  "tarefas": "tasks",
+  "handoffs": "handoffs",
+  "projetos": "projects",
+  // EN
+  "decisions": "decisions",
+  "lessons": "lessons",
+  "tasks": "tasks",
+  "projects": "projects",
   "findings": "lessons",
   "notes": "lessons",
+  "context": "projects",
 };
 
 function classifySection(header: string): VaultCategory {
   const normalized = header.toLowerCase().trim();
-  return SECTION_MAP[normalized] ?? "lessons";
+  if (SECTION_MAP[normalized]) return SECTION_MAP[normalized];
+  // Fuzzy match: check if any key is contained in the header
+  for (const [key, cat] of Object.entries(SECTION_MAP)) {
+    if (normalized.includes(key)) return cat;
+  }
+  return "lessons";
 }
 
 interface MigrateResult {

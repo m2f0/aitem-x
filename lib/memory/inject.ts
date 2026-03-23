@@ -13,7 +13,7 @@ function memoryDir(): string {
 }
 
 function projectPath(): string {
-  return path.join(memoryDir(), "project.md");
+  return path.join(memoryDir(), "_project.md");
 }
 
 function estimateTokens(text: string): number {

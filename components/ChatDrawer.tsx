@@ -2,7 +2,9 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { MarkdownRenderer } from "./MarkdownRenderer";
+import { MessageRenderer } from "./MessageRenderer";
 import { CopyButton } from "./CopyButton";
+import { ThinkingBlock } from "./ThinkingBlock";
 import type { Agent } from "@/lib/types";
 import type { AgentResponse } from "./MainContent";
 import type { ConversationMessage } from "@/lib/memory/types";
@@ -155,6 +157,11 @@ export function ChatDrawer({
 
   // Filter internal messages (handoff summaries etc.)
   const visible = conversation.filter((m) => !m.internal);
+  // While streaming, the last agent message is already shown in the streaming block below —
+  // exclude it from the history to avoid rendering it twice.
+  const displayMessages = (isStreaming && activeResponse && visible.length > 0 && visible[visible.length - 1].role === "agent")
+    ? visible.slice(0, -1)
+    : visible;
 
   return (
     <div className="chat-drawer" style={{ width: drawerWidth }}>
@@ -193,7 +200,7 @@ export function ChatDrawer({
 
       {/* Conversation body */}
       <div className="chat-drawer__body" ref={bodyRef}>
-        {visible.length === 0 && !busy && (
+        {displayMessages.length === 0 && !busy && (
           <div className="chat-drawer__empty">
             Nenhuma mensagem ainda.
             <br />
@@ -201,7 +208,7 @@ export function ChatDrawer({
           </div>
         )}
 
-        {visible.map((msg, i) => (
+        {displayMessages.map((msg, i) => (
           <div key={i} className={`chat-drawer__msg chat-drawer__msg--${msg.role}`}>
             <span className="chat-drawer__msg-label">
               {msg.role === "user" ? "YOU" : agent.displayName}
@@ -210,7 +217,7 @@ export function ChatDrawer({
               <div className="chat-drawer__user-text">{msg.text}</div>
             ) : (
               <div className="chat-drawer__agent-text">
-                <MarkdownRenderer text={msg.text} />
+                <MessageRenderer text={msg.text} />
                 <CopyButton text={msg.text} />
               </div>
             )}
@@ -221,10 +228,13 @@ export function ChatDrawer({
         {isThinking && (
           <div className="chat-drawer__msg chat-drawer__msg--thinking">
             <span className="chat-drawer__msg-label">{agent.displayName}</span>
-            <div className="chat-drawer__thinking">
-              {thinkingText || "Pensando..."}
-              <span className="chat-drawer__cursor">▋</span>
-            </div>
+            {thinkingText ? (
+              <ThinkingBlock content={thinkingText} defaultOpen />
+            ) : (
+              <div className="chat-drawer__thinking">
+                Pensando...<span className="chat-drawer__cursor">▋</span>
+              </div>
+            )}
           </div>
         )}
 
@@ -233,7 +243,7 @@ export function ChatDrawer({
           <div className="chat-drawer__msg chat-drawer__msg--agent">
             <span className="chat-drawer__msg-label">{agent.displayName}</span>
             <div className="chat-drawer__agent-text">
-              <MarkdownRenderer text={activeResponse.text} />
+              <MessageRenderer text={activeResponse.text} />
               <span className="chat-drawer__cursor">▋</span>
             </div>
           </div>

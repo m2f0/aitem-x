@@ -1,8 +1,13 @@
 import fs from "fs";
 import path from "path";
+import { appendEntry } from "@/lib/memory/vault";
+import type { VaultCategory } from "@/lib/memory/types";
+import { VAULT_CATEGORIES } from "@/lib/memory/types";
 
 const MEMORY_DIR = path.resolve(process.cwd(), ".memory");
 const PROJECT_FILE = "_project.md";
+
+type Msg = { role: string; text: string };
 
 interface MemoryEntry {
   date: string;
@@ -74,8 +79,18 @@ export function appendMemory(agentId: string, section: string, entry: MemoryEntr
   }
 
   fs.writeFileSync(filePath, content, "utf-8");
+
+  // Mirror to vault so the new memory system stays in sync
+  const vaultCategory = (VAULT_CATEGORIES as readonly string[]).includes(section)
+    ? (section as VaultCategory)
+    : "lessons";
+  appendEntry(agentId, vaultCategory, entry.text).catch(() => {});
 }
 
+/**
+ * Save conversation for an agent. Overwrites a single file per agent
+ * (no more timestamped proliferation).
+ */
 export function saveConversation(
   agentId: string,
   messages: Array<{ role: string; text: string }>,
@@ -84,8 +99,7 @@ export function saveConversation(
   const dir = conversationDir();
   ensureDir(dir);
 
-  const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const filePath = path.join(dir, `${agentId}_${timestamp}.json`);
+  const filePath = path.join(dir, `${agentId}.json`);
   const data: Record<string, unknown> = {
     agentId,
     savedAt: new Date().toISOString(),
@@ -95,52 +109,85 @@ export function saveConversation(
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf-8");
 }
 
-export function loadLatestConversation(agentId: string): Array<{ role: string; text: string }> | null {
-  const dir = conversationDir();
-  if (!fs.existsSync(dir)) return null;
+function checkpointDir(): string {
+  return path.join(MEMORY_DIR, ".vault", "checkpoints");
+}
 
+function loadCheckpointMessages(agentId: string): Msg[] | null {
+  const filePath = path.join(checkpointDir(), `${agentId}.json`);
+  if (!fs.existsSync(filePath)) return null;
   try {
-    const files = fs.readdirSync(dir)
-      .filter((f) => f.startsWith(`${agentId}_`) && f.endsWith(".json"))
-      .sort()
-      .reverse();
-
-    if (files.length === 0) return null;
-
-    const content = fs.readFileSync(path.join(dir, files[0]), "utf-8");
-    const parsed = JSON.parse(content);
-    return parsed.messages ?? null;
+    const parsed = JSON.parse(fs.readFileSync(filePath, "utf-8"));
+    return Array.isArray(parsed.messages) && parsed.messages.length > 0
+      ? parsed.messages
+      : null;
   } catch {
     return null;
   }
 }
 
-export function loadAllConversations(): Map<string, Array<{ role: string; text: string }>> {
-  const dir = conversationDir();
-  const result = new Map<string, Array<{ role: string; text: string }>>();
-  if (!fs.existsSync(dir)) return result;
-
+function loadConversationFile(agentId: string): Msg[] | null {
+  const filePath = path.join(conversationDir(), `${agentId}.json`);
+  if (!fs.existsSync(filePath)) return null;
   try {
-    const files = fs.readdirSync(dir)
-      .filter((f) => f.endsWith(".json"))
-      .sort()
-      .reverse();
+    const parsed = JSON.parse(fs.readFileSync(filePath, "utf-8"));
+    return Array.isArray(parsed.messages) && parsed.messages.length > 0
+      ? parsed.messages
+      : null;
+  } catch {
+    return null;
+  }
+}
 
-    const seen = new Set<string>();
-    for (const file of files) {
-      const agentId = file.split("_")[0];
-      if (seen.has(agentId)) continue;
-      seen.add(agentId);
+/** Return the most complete conversation: whichever source has more messages wins. */
+function bestMessages(agentId: string): Msg[] | null {
+  const conv = loadConversationFile(agentId);
+  const cp = loadCheckpointMessages(agentId);
+  if (!conv && !cp) return null;
+  if (!conv) return cp;
+  if (!cp) return conv;
+  return cp.length >= conv.length ? cp : conv;
+}
 
-      try {
-        const content = fs.readFileSync(path.join(dir, file), "utf-8");
-        const parsed = JSON.parse(content);
-        if (parsed.messages?.length > 0) {
-          result.set(agentId, parsed.messages);
+export function loadLatestConversation(agentId: string): Msg[] | null {
+  return bestMessages(agentId);
+}
+
+export function loadAllConversations(): Map<string, Msg[]> {
+  const result = new Map<string, Msg[]>();
+  const seen = new Set<string>();
+
+  // Scan conversation files
+  const convDir = conversationDir();
+  if (fs.existsSync(convDir)) {
+    try {
+      for (const file of fs.readdirSync(convDir)) {
+        if (file.endsWith(".json") && !file.includes("_")) {
+          seen.add(file.replace(".json", ""));
         }
-      } catch { /* skip corrupt files */ }
+      }
+    } catch { /* skip */ }
+  }
+
+  // Scan checkpoint files
+  const cpDir = checkpointDir();
+  if (fs.existsSync(cpDir)) {
+    try {
+      for (const file of fs.readdirSync(cpDir)) {
+        if (file.endsWith(".json")) {
+          seen.add(file.replace(".json", ""));
+        }
+      }
+    } catch { /* skip */ }
+  }
+
+  // For each agent, pick the best source
+  for (const agentId of seen) {
+    const msgs = bestMessages(agentId);
+    if (msgs && msgs.length > 0) {
+      result.set(agentId, msgs);
     }
-  } catch { /* skip */ }
+  }
 
   return result;
 }

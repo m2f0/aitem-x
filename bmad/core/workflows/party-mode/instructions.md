@@ -128,6 +128,16 @@
     </check>
 
   </substep>
+
+  <substep n="3f" goal="Auto-Persist Decisions">
+    <action>Review the current round of discussion for any decisions, rules, agreements, or conventions established</action>
+    <check if="a decision, rule, agreement, or convention was established in this round">
+      <action>Classify the scope: "project" (applies to all agents) or "agent" (applies to a specific agent)</action>
+      <action if="scope is project">Append the decision to {project-root}/.memory/_project.md under the appropriate section</action>
+      <action if="scope is agent">Append the decision to {project-root}/.memory/{agent-id}.md under the appropriate section</action>
+      <action>Briefly confirm to the user that the decision was persisted to the Memory Vault</action>
+    </check>
+  </substep>
 </step>
 
 <step n="4" goal="Exit Party Mode">
