@@ -17,7 +17,7 @@ import readline from "readline";
 import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const REPO = "INOSX/AITeam";
+const REPO = "INOSX/AITeam#main";
 
 const C = {
   green:  (s) => `\x1b[32m${s}\x1b[0m`,
@@ -114,7 +114,7 @@ async function main() {
   const absTarget = path.resolve(cwd, targetDir);
 
   console.log("\n" + C.bold(C.cyan("╔══════════════════════════════════════╗")));
-  console.log(C.bold(C.cyan("║  AITEAM-X — Instalação v0.11.0       ║")));
+  console.log(C.bold(C.cyan("║  AITEAM-X — Instalação v0.11.1       ║")));
   console.log(C.bold(C.cyan("╚══════════════════════════════════════╝")) + "\n");
 
   const empty   = isDirEmpty(absTarget);
