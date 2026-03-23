@@ -80,6 +80,16 @@
         <check>If no special tags and NOT #yolo:</check>
         <ask>Continue to next step? (y/n/edit)</ask>
       </substep>
+
+      <substep n="2e" title="Auto-Persist Decisions">
+        <action>After completing each step, review the interaction that occurred during this step</action>
+        <check if="a decision, rule, agreement, or convention was established during this step">
+          <action>Classify the scope: "project" (applies to all agents) or "agent" (applies to a specific agent)</action>
+          <action if="scope is project">Append the decision to {project-root}/.memory/_project.md under the appropriate section</action>
+          <action if="scope is agent">Append the decision to {project-root}/.memory/{agent-id}.md under the appropriate section</action>
+          <action>Briefly confirm to the user that the decision was persisted to the Memory Vault</action>
+        </check>
+      </substep>
     </step>
 
     <step n="3" title="Completion">

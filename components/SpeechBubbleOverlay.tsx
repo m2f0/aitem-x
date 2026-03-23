@@ -2,7 +2,9 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { MarkdownRenderer } from "./MarkdownRenderer";
+import { MessageRenderer } from "./MessageRenderer";
 import { CopyButton } from "./CopyButton";
+import { ThinkingBlock } from "./ThinkingBlock";
 import type { AgentResponse } from "./MainContent";
 import type { ConversationMessage } from "@/lib/memory/types";
 
@@ -115,7 +117,7 @@ function ChatThread({ messages, isThinking, isStreaming, thinkingText }: {
               <div className="speech-overlay__user-msg">{msg.text}</div>
             ) : (
               <>
-                <MarkdownRenderer text={msg.text} />
+                <MessageRenderer text={msg.text} />
                 {isLastAgent && isStreaming && <span className="speech-overlay__cursor" />}
                 <CopyButton text={msg.text} />
               </>
@@ -129,7 +131,7 @@ function ChatThread({ messages, isThinking, isStreaming, thinkingText }: {
             <span className="speech-overlay__typing">...</span>
             <ElapsedTimer />
           </div>
-          {thinkingText && <div className="speech-overlay__thinking-text">{thinkingText}</div>}
+          {thinkingText && <ThinkingBlock content={thinkingText} defaultOpen />}
         </div>
       )}
     </div>

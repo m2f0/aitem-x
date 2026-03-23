@@ -157,6 +157,160 @@ function sseEvent(data: Record<string, unknown>): string {
   return `data: ${JSON.stringify(data)}\n\n`;
 }
 
+/* ── Tool-call info extraction ──────────────────────────────────────── */
+
+interface ToolInfo {
+  tool: string;
+  summary: string;
+  detail?: string;
+  exitCode?: number;
+}
+
+function g(obj: unknown, ...keys: string[]): unknown {
+  let cur = obj;
+  for (const k of keys) {
+    if (cur == null || typeof cur !== "object") return undefined;
+    cur = (cur as Record<string, unknown>)[k];
+  }
+  return cur;
+}
+
+function str(v: unknown, fallback = ""): string {
+  return typeof v === "string" ? v : fallback;
+}
+
+function num(v: unknown): number | undefined {
+  return typeof v === "number" ? v : undefined;
+}
+
+
+/** Build a rich, human-readable summary for a completed ACP tool call.
+ *  Extracts real info from rawOutput since rawInput is always empty in ACP. */
+function buildAcpCompletedSummary(kind: string, title: string, rawOutput: Record<string, unknown> | undefined): string {
+  if (!rawOutput) return title || "done";
+  return buildAcpSummary(kind, title, rawOutput);
+}
+
+/** Build a human-readable summary from an ACP completed tool_call's rawOutput */
+function buildAcpSummary(kind: string, title: string, rawOutput: Record<string, unknown>): string {
+  const k = kind.toLowerCase();
+
+  if (k === "execute" || k === "terminal" || k === "shell") {
+    const exitCode = typeof rawOutput.exitCode === "number" ? rawOutput.exitCode : undefined;
+    const stdout = typeof rawOutput.stdout === "string" ? rawOutput.stdout : "";
+    const cmd = stdout.split("\n")[0]?.slice(0, 60) || "";
+    const exitStr = exitCode !== undefined ? `exit ${exitCode}` : "done";
+    return cmd ? `${cmd} | ${exitStr}` : `${title} | ${exitStr}`;
+  }
+
+  if (k === "read") {
+    const content = typeof rawOutput.content === "string" ? rawOutput.content : "";
+    if (!content) return title || "Read File";
+    const lines = content.split("\n");
+    const lineCount = lines.length;
+    // Try to extract filename from content patterns
+    const firstLine = lines[0]?.trim() || "";
+    // Common patterns: "# filename", "// filename", YAML `name:`, path-like first line
+    if (firstLine.startsWith("# ")) {
+      return `${firstLine.slice(2, 60)} | ${lineCount} lines`;
+    }
+    if (firstLine.startsWith("//") || firstLine.startsWith("/*")) {
+      return `${firstLine.slice(0, 60)} | ${lineCount} lines`;
+    }
+    // YAML name field
+    const nameLine = lines.find(l => /^name:\s/.test(l));
+    if (nameLine) {
+      return `${nameLine.replace(/^name:\s*/, "").slice(0, 50)} | ${lineCount} lines`;
+    }
+    // CSV header
+    if (firstLine.includes(",") && !firstLine.includes(" ")) {
+      const cols = firstLine.split(",").slice(0, 3).join(", ");
+      return `CSV: ${cols}... | ${lineCount} lines`;
+    }
+    // Fallback: first meaningful content
+    const preview = firstLine.slice(0, 50);
+    return `${preview} | ${lineCount} lines`;
+  }
+
+  if (k === "edit" || k === "write") {
+    return title || "file modified";
+  }
+
+  if (k === "search" || k === "grep" || k === "find") {
+    const totalFiles = typeof rawOutput.totalFiles === "number" ? rawOutput.totalFiles : undefined;
+    if (totalFiles !== undefined) {
+      return `${totalFiles} file${totalFiles !== 1 ? "s" : ""} found`;
+    }
+    const content = typeof rawOutput.content === "string" ? rawOutput.content : "";
+    const matchCount = content.split("\n").filter((l: string) => l.trim()).length;
+    return matchCount > 0 ? `${matchCount} results` : "no results";
+  }
+
+  // Fallback
+  const firstVal = Object.values(rawOutput).find(v => typeof v === "string" && v.length > 0 && v.length < 100);
+  return firstVal ? String(firstVal).slice(0, 60) : title || kind || "done";
+}
+
+const TOOL_NAME_MAP: Record<string, string> = {
+  shellToolCall: "Terminal",
+  readToolCall: "Read",
+  editToolCall: "Edit",
+  writeToolCall: "Write",
+  deleteToolCall: "Delete",
+  grepToolCall: "Grep",
+  lsToolCall: "List",
+  globToolCall: "Glob",
+  todoToolCall: "Todo",
+  updateTodosToolCall: "Todo",
+};
+
+function extractToolInfo(toolCall: Record<string, unknown>, subtype: string): ToolInfo {
+  if (!toolCall || typeof toolCall !== "object") return { tool: "Tool", summary: "" };
+
+  console.log("[tool_call]", subtype, JSON.stringify(toolCall).slice(0, 500));
+
+  const tcKey = Object.keys(toolCall).find((k) => k.endsWith("ToolCall"));
+  if (tcKey) {
+    const tc = toolCall[tcKey];
+    const toolName = TOOL_NAME_MAP[tcKey] ?? tcKey.replace(/ToolCall$/, "");
+    const args = g(tc, "args") as Record<string, unknown> | undefined;
+    const result = g(tc, "result", "success") as Record<string, unknown> | undefined;
+
+    let summary = "";
+    if (args) {
+      summary = str(args.command) || str(args.path) || str(args.pattern)
+        || str(args.globPattern) || str(args.targetDirectory) || "";
+    }
+
+    if (subtype === "completed" && result) {
+      const exitCode = num(result.exitCode);
+      const totalLines = result.totalLines ?? result.linesCreated;
+      const detail = totalLines != null ? `${totalLines} lines` : str(result.output);
+      return { tool: toolName, summary, exitCode, detail };
+    }
+    return { tool: toolName, summary };
+  }
+
+  // function-style tool call: { function: { name, arguments } }
+  if (toolCall.function && typeof toolCall.function === "object") {
+    const fn = toolCall.function as Record<string, unknown>;
+    const name = str(fn.name, "Tool");
+    let summary = "";
+    if (typeof fn.arguments === "string") {
+      try {
+        const parsed = JSON.parse(fn.arguments) as Record<string, unknown>;
+        summary = str(parsed.command) || str(parsed.path) || str(parsed.pattern) || fn.arguments.slice(0, 80);
+      } catch { summary = fn.arguments.slice(0, 80); }
+    }
+    return { tool: name, summary };
+  }
+
+  // Completely unknown — dump first meaningful values
+  const keys = Object.keys(toolCall).filter((k) => k !== "args" && k !== "result");
+  const flat = JSON.stringify(toolCall).slice(0, 120);
+  return { tool: "Tool", summary: keys.length > 0 ? keys.join(", ") : flat };
+}
+
 function streamViaAcp(
   agentId: string,
   agentName: string,
@@ -186,24 +340,53 @@ function streamViaAcp(
         let fullText = "";
         let promptDone = false;
 
+        // Cache kind/title from initial tool_call events (tool_call_update doesn't carry them)
+        const toolCallMeta = new Map<string, { kind: string; title: string }>();
+
         client.onNotification((method, params) => {
           if (method !== "session/update" || promptDone) return;
 
-          const update = (params as { update?: {
-            sessionUpdate?: string;
-            content?: { text?: string };
-            text?: string;
-          } })?.update;
+          const update = (params as { update?: Record<string, unknown> })?.update;
 
           if (!update) return;
 
-          if (update.sessionUpdate === "agent_message_chunk" && update.content?.text) {
-            fullText += update.content.text;
-            safeEnqueue(encoder.encode(sseEvent({ type: "chunk", text: update.content.text })));
-          } else if (update.sessionUpdate === "agent_message" && update.content?.text) {
+          const sessionUpdate = update.sessionUpdate as string | undefined;
+          const content = update.content as { text?: string } | undefined;
+
+          if (sessionUpdate === "agent_thought_chunk" && content?.text) {
+            safeEnqueue(encoder.encode(sseEvent({ type: "thinking", text: content.text })));
+          } else if (sessionUpdate === "agent_message_chunk" && content?.text) {
+            fullText += content.text;
+            safeEnqueue(encoder.encode(sseEvent({ type: "chunk", text: content.text })));
+          } else if (sessionUpdate === "agent_message" && content?.text) {
             if (!fullText) {
-              fullText = update.content.text;
-              safeEnqueue(encoder.encode(sseEvent({ type: "chunk", text: update.content.text })));
+              fullText = content.text;
+              safeEnqueue(encoder.encode(sseEvent({ type: "chunk", text: content.text })));
+            }
+          } else if (sessionUpdate === "tool_call" || sessionUpdate === "tool_call_update") {
+            const status = String(update.status ?? "");
+            const callId = String(update.toolCallId ?? update.callId ?? "");
+
+            // Cache metadata from initial tool_call event
+            if (sessionUpdate === "tool_call" && (update.kind || update.title)) {
+              toolCallMeta.set(callId, {
+                kind: String(update.kind ?? ""),
+                title: String(update.title ?? ""),
+              });
+            }
+
+            const meta = toolCallMeta.get(callId) ?? { kind: "", title: "" };
+            const rawOutput = update.rawOutput as Record<string, unknown> | undefined;
+
+            // Only emit on completed — no noisy "started" indicators
+            if (status === "completed") {
+              const summary = buildAcpCompletedSummary(meta.kind, meta.title, rawOutput);
+              safeEnqueue(encoder.encode(sseEvent({
+                type: "tool_call", subtype: "completed", callId,
+                tool: meta.kind || meta.title || "tool",
+                summary,
+              })));
+              toolCallMeta.delete(callId);
             }
           }
         });
@@ -514,6 +697,16 @@ export async function POST(req: NextRequest) {
                 tokensIn: totalTokensIn,
                 tokensOut: totalTokensOut,
                 ...(sideEffect && { sideEffect }),
+              })));
+            } else if (event.type === "tool_call") {
+              console.log("[CLI tool_call raw]", JSON.stringify(event).slice(0, 600));
+              const tc = (event.tool_call ?? event) as Record<string, unknown>;
+              const info = extractToolInfo(tc, event.subtype);
+              safeEnqueue(encoder.encode(sseEvent({
+                type: "tool_call",
+                subtype: event.subtype,
+                callId: event.call_id,
+                ...info,
               })));
             } else if (event.type === "system" && event.subtype === "init") {
               safeEnqueue(encoder.encode(sseEvent({

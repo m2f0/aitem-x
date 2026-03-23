@@ -4,7 +4,7 @@ import path from "path";
 import type { ConversationMessage, Checkpoint } from "./types";
 import { appendEntry } from "./vault";
 
-const TWO_HOURS_MS = 7_200_000;
+const SEVEN_DAYS_MS = 7 * 24 * 3_600_000;
 
 function memoryDir(): string {
   return process.env.MEMORY_DIR_OVERRIDE ?? path.resolve(process.cwd(), ".memory");
@@ -42,7 +42,7 @@ export async function recover(agentId: string): Promise<Checkpoint | null> {
 
   try {
     const cp: Checkpoint = JSON.parse(fs.readFileSync(filePath, "utf-8"));
-    if (Date.now() - cp.savedAt < TWO_HOURS_MS) {
+    if (Date.now() - cp.savedAt < SEVEN_DAYS_MS) {
       return cp;
     }
     return null;
