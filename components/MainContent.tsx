@@ -400,6 +400,27 @@ export function MainContent() {
     });
   }, []);
 
+  const saveHandoffToVault = useCallback((agentId: string, messages: ConversationMessage[]) => {
+    if (messages.length < 2) return;
+
+    const recent = messages.slice(-6);
+    const summary = recent
+      .map((m) => `[${m.role === "user" ? "User" : "Agent"}]: ${m.text.slice(0, 200)}`)
+      .join("\n");
+    const handoffContent = `Session closed with ${messages.length} messages.\n\n${summary}`;
+
+    fetch("/api/memory/vault", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        agentId,
+        category: "handoffs",
+        content: handoffContent,
+        tags: ["auto-handoff", "session-close"],
+      }),
+    }).catch(() => {});
+  }, []);
+
   const handleCloseWithHandoff = useCallback((agentId: string) => {
     const messages = conversationsRef.current.get(agentId) ?? [];
     const nonInternal = messages.filter((m) => !m.internal);
@@ -409,18 +430,10 @@ export function MainContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentId, messages: nonInternal, modelId: modelIdRef.current || undefined }),
       }).catch(() => {});
-    }
-    if (nonInternal.length >= 3) {
-      streamCommandToAgent(agentId, "__internal:handoff-summary__", {
-        onChunk() {},
-        onThinking() {},
-        onStatus() {},
-        onDone() {},
-        onError() {},
-      });
+      saveHandoffToVault(agentId, nonInternal);
     }
     dismissResponse(agentId);
-  }, [dismissResponse]);
+  }, [dismissResponse, saveHandoffToVault]);
 
   const bringToFront = useCallback((agentId: string) => {
     setAgentResponses((prev) => {
@@ -911,7 +924,20 @@ export function MainContent() {
           isStreaming={streamingIds.has(drawerAgent.id)}
           thinkingText={thinkingTexts.get(drawerAgent.id) ?? ""}
           onSend={handleReply}
-          onClose={() => setDrawerAgentId(null)}
+          onClose={() => {
+            const id = drawerAgent.id;
+            const msgs = conversationsRef.current.get(id) ?? [];
+            const nonInternal = msgs.filter((m) => !m.internal);
+            if (nonInternal.length > 0) {
+              fetch("/api/memory/checkpoint", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ agentId: id, messages: nonInternal, modelId: modelIdRef.current || undefined }),
+              }).catch(() => {});
+              saveHandoffToVault(id, nonInternal);
+            }
+            setDrawerAgentId(null);
+          }}
           onStop={stopAgent}
         />
       )}
