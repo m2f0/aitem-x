@@ -451,8 +451,8 @@ export function MainContent() {
 
     // Extract decisions and lessons from agent messages
     const agentTexts = messages.filter((m) => m.role === "agent").map((m) => m.text);
-    const decisionRx = /\b(decidimos|decidi|decisão\s+(foi|tomada|de)|chose\s+to|will\s+use|going\s+with|optamos\s+por|adotamos|vamos\s+usar|went\s+with|settled\s+on|we\s+decided|we\s+chose|conclus[aã]o:)\b/i;
-    const lessonRx = /\b(we\s+learned|lesson:|note:|aprendemos|li[çc][aã]o|insight:|descoberta:|observa[çc][aã]o:|importante:|important:|takeaway)\b/i;
+    const decisionRx = /\b(decidimos|decidi|decisão\s+(foi|tomada|de)|chose\s+to|will\s+use|going\s+with|optamos\s+por|adotamos|vamos\s+usar|went\s+with|settled\s+on|we\s+decided|we\s+chose|conclus[aã]o:|recomenda[çc]|recommend|sugest[aã]o|suggest|propon|propose|abordagem|approach:)\b/i;
+    const lessonRx = /\b(we\s+learned|lesson:|note:|aprendemos|li[çc][aã]o|insight:|descoberta:|observa[çc][aã]o:|importante:|important:|takeaway|risco|risk:|gap|melhoria|improvement|ponto\s+(forte|fraco)|stack\s+principal|arquitetura|architecture:)\b/i;
 
     const decisions: string[] = [];
     const lessons: string[] = [];

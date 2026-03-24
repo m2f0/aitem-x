@@ -53,6 +53,8 @@ const DECISION_PATTERNS = [
   /\boptamos\s+por\b/i, /\badotamos\b/i, /\bvamos\s+usar\b/i,
   /\bwent\s+with\b/i, /\bsettled\s+on\b/i, /\bwe\s+decided\b/i,
   /\bwe\s+chose\b/i, /\bconclusion:/i, /\bconclusão:/i,
+  /\brecomenda[çc]/i, /\brecommend/i, /\bsugest[aã]o/i, /\bsuggest/i,
+  /\bpropon/i, /\bpropose/i, /\babordagem/i, /\bapproach:/i,
 ];
 
 const LESSON_PATTERNS = [
@@ -60,6 +62,9 @@ const LESSON_PATTERNS = [
   /\baprendemos\b/i, /\blição\b/i, /\binsight:/i,
   /\bdescoberta:/i, /\bobservação:/i, /\bobservacao:/i,
   /\bimportante:/i, /\bimportant:/i, /\btakeaway/i,
+  /\brisco/i, /\brisk:/i, /\bgap/i, /\bmelhoria/i,
+  /\bimprovement/i, /\bponto\s+(forte|fraco)/i,
+  /\bstack\s+principal/i, /\barquitetura/i, /\barchitecture:/i,
 ];
 
 function matchesAny(text: string, patterns: RegExp[]): boolean {
@@ -88,11 +93,32 @@ export function extractInsights(
   return { decisions, lessons };
 }
 
-async function trimConversations(): Promise<number> {
+function processedMarkPath(): string {
+  return path.join(memoryDir(), ".vault", "processed-conversations.json");
+}
+
+function loadProcessedSet(): Set<string> {
+  const p = processedMarkPath();
+  if (!fs.existsSync(p)) return new Set();
+  try {
+    const data = JSON.parse(fs.readFileSync(p, "utf-8"));
+    return new Set(Array.isArray(data) ? data : []);
+  } catch { return new Set(); }
+}
+
+function saveProcessedSet(s: Set<string>): void {
+  const p = processedMarkPath();
+  const dir = path.dirname(p);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(p, JSON.stringify([...s]), "utf-8");
+}
+
+async function extractAndTrimConversations(): Promise<number> {
   const convDir = path.join(memoryDir(), "conversations");
   if (!fs.existsSync(convDir)) return 0;
 
-  let trimmed = 0;
+  const processed = loadProcessedSet();
+  let affected = 0;
 
   for (const file of fs.readdirSync(convDir)) {
     if (!file.endsWith(".json") || file.startsWith(".")) continue;
@@ -101,40 +127,58 @@ async function trimConversations(): Promise<number> {
     try {
       const data = JSON.parse(fs.readFileSync(filePath, "utf-8"));
       const messages: Array<{ role: string; text: string }> = data.messages;
-      if (!Array.isArray(messages) || messages.length <= MAX_CONVERSATION_MESSAGES) continue;
+      if (!Array.isArray(messages) || messages.length < 2) continue;
 
       const agentId = data.agentId ?? file.replace(".json", "");
-      const oldMessages = messages.slice(0, messages.length - MAX_CONVERSATION_MESSAGES);
 
-      const { decisions, lessons } = extractInsights(oldMessages);
+      // Build a fingerprint: agentId + message count at time of processing
+      const fingerprint = `${agentId}:${messages.length}`;
+      const needsExtraction = !processed.has(fingerprint);
+      const needsTrim = messages.length > MAX_CONVERSATION_MESSAGES;
 
-      if (decisions.length > 0) {
-        await appendEntry(agentId, "decisions", decisions.map((d) => `- ${d}`).join("\n"), ["compacted", "auto-extract"]);
+      if (!needsExtraction && !needsTrim) continue;
+
+      // Extract insights from the full conversation (or just the old part if trimming)
+      const extractFrom = needsTrim
+        ? messages.slice(0, messages.length - MAX_CONVERSATION_MESSAGES)
+        : messages;
+
+      if (needsExtraction) {
+        const { decisions, lessons } = extractInsights(extractFrom);
+
+        if (decisions.length > 0) {
+          await appendEntry(agentId, "decisions", decisions.map((d) => `- ${d}`).join("\n"), ["compacted", "auto-extract"]);
+        }
+        if (lessons.length > 0) {
+          await appendEntry(agentId, "lessons", lessons.map((l) => `- ${l}`).join("\n"), ["compacted", "auto-extract"]);
+        }
       }
-      if (lessons.length > 0) {
-        await appendEntry(agentId, "lessons", lessons.map((l) => `- ${l}`).join("\n"), ["compacted", "auto-extract"]);
+
+      if (needsTrim) {
+        const oldMessages = messages.slice(0, messages.length - MAX_CONVERSATION_MESSAGES);
+        const agentMsgs = oldMessages.filter((m) => m.role === "agent");
+        if (agentMsgs.length > 0) {
+          const preview = agentMsgs
+            .slice(-3)
+            .map((m) => m.text.slice(0, 150).replace(/\n/g, " "))
+            .join("\n- ");
+          await appendEntry(agentId, "handoffs", `Session compacted (${oldMessages.length} msgs removed):\n- ${preview}`, ["compacted", "auto-handoff"]);
+        }
+        data.messages = messages.slice(-MAX_CONVERSATION_MESSAGES);
+        fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf-8");
       }
 
-      // Build a concise handoff summary from the trimmed portion
-      const agentMsgs = oldMessages.filter((m) => m.role === "agent");
-      if (agentMsgs.length > 0) {
-        const preview = agentMsgs
-          .slice(-3)
-          .map((m) => m.text.slice(0, 150).replace(/\n/g, " "))
-          .join("\n- ");
-        await appendEntry(agentId, "handoffs", `Session compacted (${oldMessages.length} msgs removed):\n- ${preview}`, ["compacted", "auto-handoff"]);
-      }
-
-      // Keep only the recent messages
-      data.messages = messages.slice(-MAX_CONVERSATION_MESSAGES);
-      fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf-8");
-      trimmed++;
+      // Mark as processed with current message count
+      const newCount = needsTrim ? MAX_CONVERSATION_MESSAGES : messages.length;
+      processed.add(`${agentId}:${newCount}`);
+      affected++;
     } catch {
       // Skip corrupted files
     }
   }
 
-  return trimmed;
+  saveProcessedSet(processed);
+  return affected;
 }
 
 // ── Step C: Vault category capping ───────────────────────────────────
@@ -216,11 +260,14 @@ function cleanLegacyFiles(): number {
       continue;
     }
 
-    // Remove flat agent .md files that have a corresponding vault directory
+    // Remove flat agent .md files if they have a vault dir OR are empty stubs
     if (file.endsWith(".md") && !file.startsWith("_") && !file.startsWith(".")) {
       const agentId = file.replace(".md", "");
       const vaultDir = path.join(dir, agentId);
-      if (fs.existsSync(vaultDir) && fs.statSync(vaultDir).isDirectory()) {
+      const hasVault = fs.existsSync(vaultDir) && fs.statSync(vaultDir).isDirectory();
+      const fileSize = fs.statSync(filePath).size;
+      const isEmptyStub = fileSize < 200;
+      if (hasVault || isEmptyStub) {
         try { fs.unlinkSync(filePath); cleaned++; } catch { /* ignore */ }
       }
     }
@@ -233,7 +280,7 @@ function cleanLegacyFiles(): number {
 
 export async function runCompaction(): Promise<CompactionResult> {
   const checkpointsCleaned = cleanStaleCheckpoints();
-  const conversationsTrimmed = await trimConversations();
+  const conversationsTrimmed = await extractAndTrimConversations();
   const vaultEntriesMerged = await capVaultEntries();
   const indexRebuilt = await rebuildSearchIndex();
   const legacyFilesCleaned = cleanLegacyFiles();
