@@ -10,6 +10,7 @@ import { APP_VERSION } from "@/lib/version";
 import { ThemePicker } from "./ThemePicker";
 import { useTheme } from "./ThemeProvider";
 import { getThemeMeta } from "@/lib/theme";
+import { useVersionCheck } from "@/hooks/useVersionCheck";
 
 interface TopBarProps {
   onEgg?: (eggId: string) => void;
@@ -20,6 +21,7 @@ export function TopBar({ onEgg, onOpenVault }: TopBarProps) {
   const { config } = useDashboardContext();
   const { theme } = useTheme();
   const themeMeta = getThemeMeta(theme);
+  const { info: versionInfo, showBanner, dismiss: dismissUpdate } = useVersionCheck();
   const [time, setTime] = useState("");
   const [muted, setMutedState] = useState(true);
   const [bgmOn, setBgmOn] = useState(false);
@@ -87,6 +89,7 @@ export function TopBar({ onEgg, onOpenVault }: TopBarProps) {
   }, [helpOpen]);
 
   return (
+    <>
     <header className="top-bar">
       <span className="top-bar__title" onClick={() => onEgg?.("title")} style={{ cursor: "pointer" }}>
         {themeMeta.logo ? (
@@ -158,5 +161,24 @@ export function TopBar({ onEgg, onOpenVault }: TopBarProps) {
         <span className="top-bar__clock" onClick={() => onEgg?.("clock")} style={{ cursor: "pointer" }}>TIME {time}</span>
       </div>
     </header>
+    {showBanner && versionInfo && (
+      <div className="update-banner">
+        <span className="update-banner__text">
+          Nova versao disponivel: <strong>v{versionInfo.latest}</strong> (atual: v{versionInfo.current})
+        </span>
+        <a
+          className="update-banner__action"
+          href="https://github.com/INOSX/AITeam/releases"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Ver Release
+        </a>
+        <button className="update-banner__dismiss" onClick={dismissUpdate} title="Dispensar">
+          ✕
+        </button>
+      </div>
+    )}
+    </>
   );
 }
