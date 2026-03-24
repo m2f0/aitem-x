@@ -1,6 +1,6 @@
 {
   "name": "aiteam-x",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Pixel-art dashboard for orchestrating BMAD AI agents with Cursor ACP integration",
   "keywords": [
     "bmad",
