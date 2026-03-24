@@ -1268,6 +1268,62 @@ body {
   text-align: center;
 }
 
+/* Update Banner */
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 16px;
+  background: linear-gradient(90deg, rgba(0, 255, 136, 0.12), rgba(59, 130, 246, 0.12));
+  border-bottom: 1px solid var(--color-accent-green);
+  font-family: var(--font-pixel);
+  font-size: var(--font-size-sm, 12px);
+  color: var(--color-accent-green);
+  animation: updatePulse 3s ease-in-out infinite;
+}
+
+@keyframes updatePulse {
+  0%, 100% { border-bottom-color: var(--color-accent-green); }
+  50% { border-bottom-color: rgba(0, 255, 136, 0.4); }
+}
+
+.update-banner__text {
+  flex: 1;
+  text-align: center;
+}
+
+.update-banner__action {
+  font-family: var(--font-pixel);
+  font-size: var(--font-size-sm, 12px);
+  color: var(--color-bg-main, #0a0e17);
+  background: var(--color-accent-green);
+  border: none;
+  padding: 2px 10px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: opacity 0.15s;
+}
+
+.update-banner__action:hover {
+  opacity: 0.85;
+}
+
+.update-banner__dismiss {
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0 4px;
+  line-height: 1;
+  transition: color 0.15s;
+}
+
+.update-banner__dismiss:hover {
+  color: var(--color-text);
+}
+
 /* Model Bar - Office-style dropdown menu (pixel-art design system) */
 .model-bar {
   display: flex;
