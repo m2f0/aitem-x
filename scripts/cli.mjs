@@ -136,7 +136,7 @@ async function main() {
   const absTarget = path.resolve(cwd, targetDir);
 
   console.log("\n" + C.bold(C.cyan("╔══════════════════════════════════════╗")));
-  console.log(C.bold(C.cyan("║  AITEAM-X — Instalação v0.12.0       ║")));
+  console.log(C.bold(C.cyan("║  AITEAM-X — Instalação v0.13.0       ║")));
   console.log(C.bold(C.cyan("╚══════════════════════════════════════╝")) + "\n");
 
   const empty   = isDirEmpty(absTarget);
