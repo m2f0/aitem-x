@@ -69,6 +69,13 @@ async function isPortInUse(port) {
   } catch { return false; }
 }
 
+async function findAvailablePort(startPort, maxAttempts = 20) {
+  for (let p = startPort; p < startPort + maxAttempts; p++) {
+    if (!(await isPortInUse(p))) return p;
+  }
+  return startPort + maxAttempts;
+}
+
 function openBrowser(url) {
   const cmd = process.platform === "win32" ? "start"
     : process.platform === "darwin" ? "open"
@@ -114,46 +121,51 @@ async function main() {
     writeConfig({ ...existing, setupComplete: false });
   }
 
-  // Start or detect server
+  // Find an available port (never reuse another running server)
   let serverProcess = null;
-  const alreadyRunning = await isPortInUse(PORT);
+  let actualPort = parseInt(PORT, 10);
+  const portBusy = await isPortInUse(actualPort);
 
-  if (alreadyRunning) {
-    console.log(C.green(`  ✓ Servidor detectado em ${BASE_URL}`));
-  } else {
-    process.stdout.write(C.dim("  Iniciando servidor..."));
-    const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
-    serverProcess = spawn(npmCmd, ["run", "dev"], {
-      cwd: PROJECT_ROOT,
-      stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, PORT },
-    });
-
-    serverProcess.stderr.on("data", (data) => {
-      const line = data.toString().trim();
-      if (line.toLowerCase().includes("error")) console.log("\n" + C.red(`  ✗ ${line}`));
-    });
-
-    const spinner = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-    let si = 0;
-    const spin = setInterval(() => {
-      process.stdout.write(`\r  ${C.cyan(spinner[si++ % spinner.length])} Iniciando servidor...`);
-    }, 100);
-
-    const ready = await waitForServer(BASE_URL);
-    clearInterval(spin);
-    process.stdout.write("\r" + " ".repeat(50) + "\r");
-
-    if (!ready) {
-      console.log(C.red("  ✗ Servidor não respondeu. Tente: npm run dev"));
-      if (serverProcess) serverProcess.kill();
-      process.exit(1);
-    }
-    console.log(C.green(`  ✓ Servidor pronto em ${BASE_URL}`));
+  if (portBusy) {
+    console.log(C.yellow(`  ⚠ Porta ${actualPort} em uso, buscando porta disponivel...`));
+    actualPort = await findAvailablePort(actualPort + 1);
+    console.log(C.dim(`     Usando porta ${actualPort}`));
   }
 
+  const actualUrl = `http://localhost:${actualPort}`;
+
+  process.stdout.write(C.dim("  Iniciando servidor..."));
+  const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
+  serverProcess = spawn(npmCmd, ["run", "dev"], {
+    cwd: PROJECT_ROOT,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, PORT: String(actualPort) },
+  });
+
+  serverProcess.stderr.on("data", (data) => {
+    const line = data.toString().trim();
+    if (line.toLowerCase().includes("error")) console.log("\n" + C.red(`  ✗ ${line}`));
+  });
+
+  const spinner = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+  let si = 0;
+  const spin = setInterval(() => {
+    process.stdout.write(`\r  ${C.cyan(spinner[si++ % spinner.length])} Iniciando servidor...`);
+  }, 100);
+
+  const ready = await waitForServer(actualUrl);
+  clearInterval(spin);
+  process.stdout.write("\r" + " ".repeat(50) + "\r");
+
+  if (!ready) {
+    console.log(C.red("  ✗ Servidor não respondeu. Tente: npm run dev"));
+    if (serverProcess) serverProcess.kill();
+    process.exit(1);
+  }
+  console.log(C.green(`  ✓ Servidor pronto em ${actualUrl}`));
+
   // Open browser
-  const setupUrl = `${BASE_URL}/setup`;
+  const setupUrl = `${actualUrl}/setup`;
   console.log(C.bold(`\n  Abrindo setup no navegador...`));
   console.log(C.cyan(`  → ${setupUrl}\n`));
   openBrowser(setupUrl);
@@ -168,7 +180,7 @@ async function main() {
     const cfg = readConfig();
     console.log(C.bold(C.green("\n  ✓ Setup concluído!")) +
       C.dim(` — ${cfg?.projectName || "AITEAM-X"} (${cfg?.user || "User"})`));
-    console.log(C.green(`  Dashboard: ${BASE_URL}\n`));
+    console.log(C.green(`  Dashboard: ${actualUrl}\n`));
 
     if (serverProcess) {
       console.log(C.dim("  Servidor rodando. Ctrl+C para parar.\n"));
