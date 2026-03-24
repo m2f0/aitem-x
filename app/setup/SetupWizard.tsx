@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import type { BmadModule, Location } from "@/lib/types";
 import type { SetupDiscovery } from "@/lib/setup-discovery";
 import { saveSetupConfig } from "@/app/actions/setup-save";
@@ -15,6 +14,7 @@ interface FormData {
   user: string;
   language: string;
   locations: Record<BmadModule, Location>;
+  agentNames: Record<string, string>;
 }
 
 const LOCATIONS: Location[] = ["conference", "office", "kitchen", "workspace"];
@@ -69,11 +69,20 @@ function buildScanItems(data: SetupDiscovery): ScanItem[] {
   ];
 }
 
+function buildInitialAgentNames(agents: SetupDiscovery["agents"]): Record<string, string> {
+  const names: Record<string, string> = {};
+  for (const a of agents) {
+    names[a.id] = a.displayName;
+  }
+  return names;
+}
+
 // ── Root Component ─────────────────────────────────────────
 
 export function SetupWizard({ data }: { data: SetupDiscovery }) {
   const router = useRouter();
-  const [phase, setPhase] = useState<Phase>("scan");
+  const isExisting = data.configExists;
+  const [phase, setPhase] = useState<Phase>(isExisting ? "configure" : "scan");
   const [revealed, setRevealed] = useState(false);
   const [btnVisible, setBtnVisible] = useState(false);
   const [form, setForm] = useState<FormData>({
@@ -82,6 +91,7 @@ export function SetupWizard({ data }: { data: SetupDiscovery }) {
     user: data.resolved.user,
     language: data.resolved.language,
     locations: { ...data.resolved.locations },
+    agentNames: buildInitialAgentNames(data.agents),
   });
   const [error, setError] = useState<string | null>(null);
   const [saveResult, setSaveResult] = useState<{ agentsCreated?: number } | null>(null);
@@ -125,8 +135,9 @@ export function SetupWizard({ data }: { data: SetupDiscovery }) {
           setForm={setForm}
           error={error}
           isPending={isPending}
+          isExisting={isExisting}
           onSave={handleSave}
-          onBack={() => setPhase("scan")}
+          onBack={isExisting ? () => router.push("/") : () => setPhase("scan")}
         />
       )}
       {phase === "saving" && <SavingPhase />}
@@ -178,16 +189,17 @@ function ScanPhase({
   );
 }
 
-// ── Phase 2: Configure (unified form) ─────────────────────
+// ── Phase 2: Configure ─────────────────────────────────────
 
 function ConfigurePhase({
-  data, form, setForm, error, isPending, onSave, onBack,
+  data, form, setForm, error, isPending, isExisting, onSave, onBack,
 }: {
   data: SetupDiscovery;
   form: FormData;
   setForm: React.Dispatch<React.SetStateAction<FormData>>;
   error: string | null;
   isPending: boolean;
+  isExisting: boolean;
   onSave: () => void;
   onBack: () => void;
 }) {
@@ -197,7 +209,9 @@ function ConfigurePhase({
 
   return (
     <div className="wizard-phase wizard-phase--review wizard-phase--slidein">
-      <h2 className="wizard-phase-title">Configuração do Projeto</h2>
+      <h2 className="wizard-phase-title">
+        {isExisting ? "Configurações" : "Configuração do Projeto"}
+      </h2>
 
       {/* Section: BMAD Root */}
       <fieldset className="wizard-section">
@@ -251,6 +265,37 @@ function ConfigurePhase({
         </label>
       </fieldset>
 
+      {/* Section: Agent Names */}
+      {data.agents.length > 0 && (
+        <fieldset className="wizard-section">
+          <legend className="wizard-section-title">🤖 Nomes dos Agentes</legend>
+          <p className="wizard-section-desc">
+            Personalize o nome de exibição de cada agente. O ID interno não será alterado.
+          </p>
+          <div className="wizard-agents-grid">
+            {data.agents.map((agent) => (
+              <label key={agent.id} className="wizard-field wizard-field--inline">
+                <span className="wizard-field-label wizard-field-label--agent">
+                  <code className="wizard-agent-id">{agent.id}</code>
+                  <span className="wizard-agent-module">{agent.module}</span>
+                </span>
+                <input
+                  className="wizard-input wizard-input--agent"
+                  value={form.agentNames[agent.id] ?? agent.displayName}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      agentNames: { ...f.agentNames, [agent.id]: e.target.value },
+                    }))
+                  }
+                  placeholder={agent.displayName}
+                />
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
       {/* Section: Module Locations */}
       <fieldset className="wizard-section">
         <legend className="wizard-section-title">🗺 Localização dos Módulos</legend>
@@ -288,14 +333,14 @@ function ConfigurePhase({
 
       <div className="wizard-actions">
         <button className="wizard-btn wizard-btn--secondary" onClick={onBack}>
-          ‹ Voltar
+          {isExisting ? "‹ Dashboard" : "‹ Voltar"}
         </button>
         <button
           className="wizard-btn wizard-btn--primary"
           onClick={onSave}
           disabled={isPending || !form.projectName.trim() || !form.user.trim()}
         >
-          ⚡ Instalar e Configurar
+          {isExisting ? "💾 Salvar Configurações" : "⚡ Instalar e Configurar"}
         </button>
       </div>
     </div>
@@ -315,13 +360,7 @@ function SavingPhase() {
   return (
     <div className="wizard-phase wizard-phase--saving">
       <div className="wizard-saving-spinner" />
-      <p className="wizard-saving-label">Configurando AITEAM-X{dots}</p>
-      <ul className="wizard-saving-steps">
-        <li>Salvando aiteam.config.json</li>
-        <li>Criando banco de memória</li>
-        <li>Inicializando vault</li>
-        <li>Preparando agentes</li>
-      </ul>
+      <p className="wizard-saving-label">Salvando configurações{dots}</p>
     </div>
   );
 }
@@ -339,10 +378,17 @@ function DonePhase({
   const [visible, setVisible] = useState(false);
   useEffect(() => { setTimeout(() => setVisible(true), 100); }, []);
 
+  const renamedCount = Object.entries(form.agentNames).filter(
+    ([id, name]) => {
+      const original = data.agents.find((a) => a.id === id);
+      return original && original.displayName !== name;
+    }
+  ).length;
+
   return (
     <div className={`wizard-phase wizard-phase--done ${visible ? "wizard-phase--visible" : ""}`}>
       <div className="wizard-done-icon">✓</div>
-      <h2 className="wizard-done-title">Setup Concluído!</h2>
+      <h2 className="wizard-done-title">Configurações Salvas!</h2>
 
       <div className="wizard-done-summary">
         <div className="wizard-done-row">
@@ -361,6 +407,12 @@ function DonePhase({
           <span className="wizard-done-label">Agentes</span>
           <span className="wizard-done-value">{data.agents.length} detectados</span>
         </div>
+        {renamedCount > 0 && (
+          <div className="wizard-done-row">
+            <span className="wizard-done-label">Renomeados</span>
+            <span className="wizard-done-value">{renamedCount} agente{renamedCount > 1 ? "s" : ""}</span>
+          </div>
+        )}
         {agentsCreated > 0 && (
           <div className="wizard-done-row">
             <span className="wizard-done-label">Memória</span>

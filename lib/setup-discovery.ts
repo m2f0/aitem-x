@@ -8,7 +8,7 @@ export interface SetupDiscovery {
   bmadFound: boolean;
   bmadRoot: string;
   bmadVersion: string;
-  agents: { id: string; module: BmadModule }[];
+  agents: { id: string; displayName: string; module: BmadModule }[];
   agentsByModule: Partial<Record<BmadModule, number>>;
   cursorCliFound: boolean;
   cursorCliPath: string | null;
@@ -83,9 +83,9 @@ export function setupDiscovery(): SetupDiscovery {
   }
 
   // 3. Filtra agentes para módulos válidos (narrowing string → BmadModule)
-  const agents: { id: string; module: BmadModule }[] = discovery.agents
+  const agents: { id: string; displayName: string; module: BmadModule }[] = discovery.agents
     .filter((a) => (VALID_MODULES as string[]).includes(a.module))
-    .map((a) => ({ id: a.id, module: a.module as BmadModule }));
+    .map((a) => ({ id: a.id, displayName: a.name, module: a.module as BmadModule }));
 
   // 4. Conta por módulo
   const agentsByModule: Partial<Record<BmadModule, number>> = {};
