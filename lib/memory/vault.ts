@@ -146,6 +146,13 @@ export async function deleteEntry(
     const existing = fs.readFileSync(filePath, "utf-8");
     const entries = markdownToEntries(agentId, category, existing).filter((e) => e.id !== id);
     fs.writeFileSync(filePath, entriesToMarkdown(entries), "utf-8");
+
+    try {
+      const { removeFromIndex } = await import("./search");
+      await removeFromIndex(id);
+    } catch {
+      // search not available — safe to ignore
+    }
   });
 }
 
