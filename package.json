@@ -37,8 +37,9 @@
   },
   "scripts": {
     "dev": "next dev",
+    "dev:clean": "node scripts/clean-start.mjs",
     "aiteam": "next dev",
-    "build": "next build",
+    "build": "node scripts/safe-build.mjs",
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
