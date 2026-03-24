@@ -48,22 +48,25 @@ function cleanStaleCheckpoints(): number {
 // ── Step B: Conversation trimming with heuristic extraction ──────────
 
 const DECISION_PATTERNS = [
-  /\bdecid/i, /\bchose\b/i, /\bwill use\b/i, /\bdecisão/i,
-  /\bescolh/i, /\boptamos/i, /\badotamos/i, /\bvamos usar\b/i,
-  /\bwent with\b/i, /\bsettled on\b/i,
+  /\bdecidimos\b/i, /\bdecidi\b/i, /\bdecisão\s+(foi|tomada|de)\b/i,
+  /\bchose\s+to\b/i, /\bwill\s+use\b/i, /\bgoing\s+with\b/i,
+  /\boptamos\s+por\b/i, /\badotamos\b/i, /\bvamos\s+usar\b/i,
+  /\bwent\s+with\b/i, /\bsettled\s+on\b/i, /\bwe\s+decided\b/i,
+  /\bwe\s+chose\b/i, /\bconclusion:/i, /\bconclusão:/i,
 ];
 
 const LESSON_PATTERNS = [
-  /\blearned\b/i, /\bimportant/i, /\bnote:/i, /\baprendemos/i,
-  /\bimportante/i, /\blição/i, /\bdiscovery/i, /\binsight/i,
-  /\bdescobr/i, /\bobserv/i,
+  /\bwe\s+learned\b/i, /\blesson:/i, /\bnote:/i,
+  /\baprendemos\b/i, /\blição\b/i, /\binsight:/i,
+  /\bdescoberta:/i, /\bobservação:/i, /\bobservacao:/i,
+  /\bimportante:/i, /\bimportant:/i, /\btakeaway/i,
 ];
 
 function matchesAny(text: string, patterns: RegExp[]): boolean {
   return patterns.some((p) => p.test(text));
 }
 
-function extractInsights(
+export function extractInsights(
   messages: Array<{ role: string; text: string }>,
 ): { decisions: string[]; lessons: string[] } {
   const decisions: string[] = [];
