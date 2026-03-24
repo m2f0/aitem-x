@@ -1,6 +1,6 @@
 # Referencia da API - AITeam Team Overview
 
-**Versao:** 2.1
+**Versao:** 3.0
 **Base URL:** `http://localhost:3000/api`
 **Protocolo:** HTTP/1.1 + SSE
 
@@ -15,12 +15,13 @@
 5. [Memory Vault](#5-memory-vault)
 6. [Busca de Memoria](#6-busca-de-memoria)
 7. [Checkpoint de Sessao](#7-checkpoint-de-sessao)
-8. [Sleep e Extracao LLM](#8-sleep-e-extracao-llm)
-9. [Sessao](#9-sessao)
-10. [Sprint](#10-sprint)
-11. [Workflows](#11-workflows)
-12. [Eventos SSE](#12-eventos-sse)
-13. [Codigos de Erro](#13-codigos-de-erro)
+8. [Compactacao de Memoria](#8-compactacao-de-memoria)
+9. [Verificacao de Versao](#9-verificacao-de-versao)
+10. [Sessao](#10-sessao)
+11. [Sprint](#11-sprint)
+12. [Workflows](#12-workflows)
+13. [Eventos SSE](#13-eventos-sse)
+14. [Codigos de Erro](#14-codigos-de-erro)
 
 ---
 
@@ -341,110 +342,82 @@ Salva um checkpoint da conversa atual. Chamado automaticamente pelo frontend a c
 
 ---
 
-## 8. Sleep e Extracao LLM
+## 8. Compactacao de Memoria
 
-### `POST /api/memory/sleep`
+### `POST /api/memory/compact`
 
-Encerra uma sessao de chat. Salva o checkpoint final e enfileira a conversa para extracao de memorias via LLM. Chamado pelo frontend ao fechar a janela de chat (botao ×).
+Executa a compactacao do sistema de memoria. **Restrito a localhost.** Chamado automaticamente pelo frontend a cada 10 minutos.
 
-**Request Body:**
-
-```json
-{
-  "agentId": "bmad-master",
-  "chatId": "bd0aedae-4f41-4601-af15-fd89bd54c0e5",
-  "messages": [
-    { "role": "user", "text": "qual a arquitetura?" },
-    { "role": "agent", "text": "A arquitetura segue..." }
-  ]
-}
-```
-
-**Validacao:** `agentId` deve corresponder ao padrao `^[\w\-]+$`.
+Etapas executadas em ordem:
+1. Remove checkpoints expirados (>7 dias)
+2. Extrai decisions/lessons de todas as conversas via heuristica (padroes PT/EN)
+3. Recorta conversas com >20 mensagens (mantendo as ultimas 20)
+4. Consolida categorias do vault com >30 entradas
+5. Reconstroi o indice de busca MiniSearch
+6. Remove arquivos legados (.bak, .md vazios)
 
 **Response:** `200 OK`
 
 ```json
 {
-  "ok": true,
-  "agentId": "bmad-master",
-  "messagesCount": 2,
-  "enqueued": true
+  "timestamp": "2026-03-24T16:03:56.217Z",
+  "checkpointsCleaned": 0,
+  "conversationsTrimmed": 13,
+  "vaultEntriesMerged": 0,
+  "indexRebuilt": true,
+  "legacyFilesCleaned": 11
 }
 ```
 
-**O que acontece apos o sleep:**
-1. Checkpoint salvo em `.memory/conversations/`
-2. Arquivo pending criado em `.memory/.vault/pending/{agentId}.json`
-3. Quando `POST /api/memory/extract` for chamado, o LLM analisa a conversa e extrai decisoes, licoes, tarefas e um handoff
-4. Entradas criadas no vault com tag `#llm-extracted` e badge 🤖 por 10 minutos (janela de veto)
+### `GET /api/memory/compact`
 
-### `POST /api/memory/extract`
+Retorna o resultado da ultima compactacao executada.
 
-Dispara manualmente a extracao de memorias via LLM para um agente especifico ou para todos os agentes com conversas pendentes.
-
-**Request Body (agente especifico):**
-
-```json
-{ "agentId": "bmad-master" }
-```
-
-**Request Body (todos):**
-
-```json
-{ "all": true }
-```
-
-**Response (agente especifico):** `200 OK`
+**Response:** `200 OK`
 
 ```json
 {
-  "agentId": "bmad-master",
-  "extracted": {
-    "decisions": 2,
-    "lessons": 1,
-    "handoffs": 1,
-    "tasks": 3,
-    "projects": 0
-  },
-  "skipped": false
+  "lastCompaction": {
+    "timestamp": "2026-03-24T16:03:56.217Z",
+    "checkpointsCleaned": 0,
+    "conversationsTrimmed": 13,
+    "vaultEntriesMerged": 0,
+    "indexRebuilt": true,
+    "legacyFilesCleaned": 11
+  }
 }
 ```
-
-**Response (todos):** `200 OK`
-
-```json
-{
-  "results": [
-    {
-      "agentId": "bmad-master",
-      "extracted": { "decisions": 2, "lessons": 1, "handoffs": 1, "tasks": 3, "projects": 0 },
-      "skipped": false
-    },
-    {
-      "agentId": "architect",
-      "extracted": null,
-      "skipped": true
-    }
-  ]
-}
-```
-
-**Campos da response:**
-
-| Campo | Descricao |
-|-------|-----------|
-| `extracted` | Contagem de entradas criadas por categoria. `null` se falhou ou sem pending. |
-| `skipped` | `true` se nao havia arquivo pending para este agente |
-| `error` | Presente apenas em caso de falha (ex: `"CLI timeout"`, `"Invalid JSON from CLI"`) |
-
-**Comportamento em falha:**
-- Timeout do CLI (30s): arquivo pending e preservado para retry manual
-- JSON invalido do CLI: arquivo pending e removido para evitar loops
 
 ---
 
-## 9. Sessao
+## 9. Verificacao de Versao
+
+### `GET /api/version/check`
+
+Verifica se existe uma versao mais recente do AITeam-X no npm registry. Cache server-side de 30 minutos. Timeout de 5 segundos para o npm registry.
+
+**Response:** `200 OK`
+
+```json
+{
+  "current": "0.12.0",
+  "latest": "0.13.0",
+  "hasUpdate": true,
+  "cachedAt": 1774368000000
+}
+```
+
+| Campo | Tipo | Descricao |
+|-------|------|-----------|
+| `current` | string | Versao local (de `package.json`) |
+| `latest` | string | Versao mais recente no npm |
+| `hasUpdate` | boolean | `true` se `latest` > `current` (semver) |
+| `cachedAt` | number | Timestamp da ultima consulta ao npm |
+| `error` | string? | Presente se npm registry nao respondeu |
+
+---
+
+## 10. Sessao
 
 ### `GET /api/session`
 
@@ -477,7 +450,7 @@ data: {"activeWorkflow":"party-mode","workflowLabel":"Party Mode","participants"
 
 ---
 
-## 10. Sprint
+## 11. Sprint
 
 ### `GET /api/sprint`
 
@@ -508,7 +481,7 @@ Atualiza o status de uma story.
 
 ---
 
-## 11. Workflows
+## 12. Workflows
 
 ### `GET /api/workflows`
 
@@ -532,7 +505,7 @@ Lista todos os workflows BMAD disponiveis.
 
 ---
 
-## 12. Eventos SSE
+## 13. Eventos SSE
 
 ### Formato
 
@@ -559,7 +532,7 @@ Cada evento emite o objeto `SessionState` completo. Polling interval: 8 segundos
 
 ---
 
-## 13. Codigos de Erro
+## 14. Codigos de Erro
 
 | Status | Descricao |
 |--------|-----------|
@@ -579,11 +552,14 @@ Cada evento emite o objeto `SessionState` completo. Polling interval: 8 segundos
 | Restricao | Valor |
 |-----------|-------|
 | Timeout do CLI (command) | 5 minutos (300s) |
-| Timeout do CLI (extract) | 30 segundos |
-| Timeout de extracao LLM | 30 segundos (preserva pending em timeout) |
 | Budget de contexto injetado | 2.000 tokens |
-| Max itens extraidos por categoria | 3 (handoffs: 1) |
 | Auto-save de conversas | A cada 30 segundos |
-| Janela de veto de entradas LLM | 10 minutos |
+| Checkpoints de sessao | A cada 30 segundos |
+| Compactacao automatica | A cada 10 minutos |
+| Cache de versao npm | 30 minutos |
+| Timeout npm registry | 5 segundos |
+| TTL de checkpoints | 7 dias |
+| Max msgs por conversa (compactacao) | 20 (excedente e recortado) |
+| Max entradas vault por categoria | 30 (excedente e consolidado) |
 | Porta do servidor | 3000 |
 | Processos CLI simultaneos | Sem limite hard (recomendado < 5) |

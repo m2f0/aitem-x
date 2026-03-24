@@ -12,7 +12,7 @@ Documento gerado por varredura exhaustiva do diretório `components/` e dos mód
 | `AgentsProvider` | Utility | 33 | Provedor React que expõe o estado do dashboard via contexto |
 | `Layout` | Layout | 52 | Casca visual: tema, filtros, modelo, barras e modais globais |
 | `Sidebar` | Navigation | 186 | Lista de agentes por módulo BMAD, busca e colapso |
-| `TopBar` | Layout | 162 | Cabeçalho: marca, áudio, cofre de memória, tema e relógio |
+| `TopBar` | Layout | 210 | Cabeçalho: marca, versão, menu Ajuda (setup/docs/bug), áudio, cofre de memória, tema, relógio e banner de atualização |
 | `BottomBar` | Status | 136 | Avatares filtrados e barra de progresso do sprint |
 | `ModelBar` | Navigation | 485 | Barra de modelo LLM/ACP, filtros de status e módulo |
 | `FilterContext` | Utility | 72 | Contexto de filtros (status/módulo) e `filteredAgents` |
@@ -55,7 +55,13 @@ Documento gerado por varredura exhaustiva do diretório `components/` e dos mód
 | `ThemeProvider` | Utility | 42 | Contexto de tema visual |
 | `ThemePicker` | Navigation | 90 | Seletor de tema com popover |
 
-**Total:** ~44 componentes | ~6.200 LOC (componentes) | ~20.000 LOC (projeto completo)
+### Hooks
+
+| Nome | Arquivo | Descrição |
+|------|---------|-----------|
+| `useVersionCheck` | `hooks/useVersionCheck.ts` | Verifica `/api/version/check` no boot, `visibilitychange` e a cada 30min. Gerencia dismiss via `localStorage` por versão |
+
+**Total:** ~44 componentes + 1 hook | ~6.400 LOC (componentes) | ~21.000 LOC (projeto completo)
 
 ---
 
@@ -86,6 +92,7 @@ Documento gerado por varredura exhaustiva do diretório `components/` e dos mód
 | `localStorage` | `aiteam-model` | ModelBar | Modelo selecionado |
 | `localStorage` | `aiteam-eggs-found` | EasterEggs | Ovos encontrados |
 | `localStorage` | `aiteam-chat-drawer-width` | ChatDrawer | Largura do painel |
+| `localStorage` | `aiteam-dismissed-version` | useVersionCheck | Versão dispensada pelo usuário |
 | `sessionStorage` | `aiteam-input-history-{agentId}` | ChatDrawer | Histórico de input |
 
 ### Auto-save e Checkpoints

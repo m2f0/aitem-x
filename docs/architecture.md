@@ -64,7 +64,7 @@ O frontend e uma Single Page Application renderizada pelo Next.js App Router.
 └── <Home> (page.tsx)
     └── <AgentsProvider> (Context global)
         └── <Layout> (Shell visual)
-            ├── <TopBar> (Titulo + Relogio)
+            ├── <TopBar> (Titulo + Versao + Menu Ajuda + Relogio)
             ├── <Sidebar> (Lista + Filtros)
             │   └── <AgentListItem> (x N agentes)
             ├── <MainContent> (Orquestrador principal)
@@ -106,8 +106,9 @@ O backend e composto por API Routes do Next.js que atuam como BFF (Backend For F
 | `/api/memory/vault` | GET/POST/PUT/DELETE | Vault estruturado por agente e categoria | JSON |
 | `/api/memory/search` | GET | Busca BM25 no vault de um agente | JSON |
 | `/api/memory/checkpoint` | POST | Salva checkpoint de conversa em disco | JSON |
-| `/api/memory/sleep` | POST | Encerra sessao e enfileira extracao LLM | JSON |
-| `/api/memory/extract` | POST | Dispara extracao LLM de memoria pendente | JSON |
+| `/api/memory/compact` | GET/POST | Compactacao de memoria (POST: localhost only) | JSON |
+| `/api/memory/migrate` | POST | Migracao flat → vault (localhost only) | JSON |
+| `/api/version/check` | GET | Verifica atualizacao npm disponivel (cache 30min) | JSON |
 | `/api/session` | GET/POST | Estado da sessao | JSON |
 | `/api/session/stream` | GET | Mudancas de sessao | SSE |
 | `/api/sprint` | GET/POST | Status do sprint | JSON |
@@ -206,11 +207,11 @@ O sistema de memoria e composto por 5 camadas:
 │  Prioridade: handoff > tasks > decisions/lessons > proj  │
 │  Chamado automaticamente em /api/agents/command          │
 ├─────────────────────────────────────────────────────────┤
-│  Camada 5 — Extracao LLM (v2.1)                          │
-│  .memory/.vault/pending/{agentId}.json (fila)            │
-│  Cursor Agent CLI analisa transcript e extrai JSON       │
-│  /api/memory/sleep (enqueue) + /api/memory/extract       │
-│  Badge 🤖 llm + janela de veto de 10 minutos             │
+│  Camada 5 — Compactacao Automatica (v3.0)                 │
+│  compact.ts — executa a cada 10min via frontend           │
+│  Limpa checkpoints expirados, extrai insights (PT+EN),   │
+│  recorta conversas >20 msgs, consolida vault, reindexe   │
+│  /api/memory/compact (POST: localhost only)               │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -219,19 +220,20 @@ O sistema de memoria e composto por 5 camadas:
 ```
 .memory/
 ├── _project.md                    # Contexto global — injetado em todos os agentes
-├── {agent-id}.md                  # Memory bank legado (v1)
-├── conversations/                 # Checkpoints de conversas
-│   └── {agentId}_{chatId}.json
+├── {agentId}/                     # Vault estruturado por agente
+│   ├── decisions.md               # Decisoes tecnicas
+│   ├── lessons.md                 # Licoes aprendidas
+│   ├── handoffs.md                # Resumos de sessao
+│   ├── tasks.md                   # Tarefas abertas
+│   └── projects.md                # Contexto do projeto
+├── conversations/                 # Historico de conversas (gitignored)
+│   └── {agentId}.json
 └── .vault/
-    ├── pending/                   # Fila de extracao LLM
-    │   └── {agentId}.json
-    ├── extracted-sessions.json    # Registro de deduplicacao do script batch
-    └── {agentId}/                 # Vault estruturado por agente
-        ├── decisions.json
-        ├── lessons.json
-        ├── handoffs.json
-        ├── tasks.json
-        └── projects.json
+    ├── index.json                 # Indice BM25 (MiniSearch)
+    ├── compact-log.json           # Log da ultima compactacao
+    ├── processed-conversations.json # Fingerprint de conversas processadas
+    └── checkpoints/               # Checkpoints de sessao (7 dias TTL)
+        └── {agentId}.json
 
 docs/
 └── chat-sessions.json             # Mapa agentId → chatId (Cursor CLI)
@@ -244,19 +246,18 @@ Sessao aberta
     │
     ├── [30s interval] POST /api/memory/checkpoint → salva snapshot
     │
-    ├── [beforeunload] sendBeacon → POST /api/memory/checkpoint
+    ├── [30s interval] Auto-save conversas em .memory/conversations/
     │
-    └── [fechamento via ×] POST /api/memory/sleep
+    ├── [10min interval] POST /api/memory/compact → compactacao automatica
+    │
+    ├── [beforeunload] sendBeacon → POST /api/memory/checkpoint + conversas
+    │
+    └── [fechamento via ×]
             │
             ├── Salva checkpoint final
-            ├── Cria .vault/pending/{agentId}.json
-            │
-            └── [assincrono] POST /api/memory/extract
-                    │
-                    ├── Spawna Cursor Agent CLI com transcript
-                    ├── LLM retorna JSON com categorias
-                    ├── appendEntry() para cada item extraido (tag #llm-extracted)
-                    └── Remove arquivo pending
+            ├── Gera handoff (ultimas 6 msgs)
+            ├── Extrai decisions/lessons via heuristica (regex PT+EN)
+            └── Salva tudo no vault → injetado na proxima sessao
 ```
 
 ---
@@ -310,19 +311,19 @@ Sessao aberta
 - Respostas de chat precisam de real-time → SSE e necessario
 - Mudancas de sessao (party mode) notificam imediatamente via SSE
 
-### ADR-006: Extracao de Memorias via LLM (v2.1)
+### ADR-006: Extracao Heuristica de Memorias (v3.0)
 
-**Contexto:** A extracao de memorias via keyword matching (v1) produzia resultados imprecisos e exigia manutencao manual de listas de palavras-chave.
+**Contexto:** A extracao de memorias precisa acontecer automaticamente sem depender de LLMs externos (custo, latencia, disponibilidade).
 
-**Decisao:** Usar o Cursor Agent CLI para analisar o transcript de cada sessao e extrair JSON estruturado com categorias de memoria.
+**Decisao:** Usar pattern matching com regex bilingues (PT+EN) para extrair decisions e lessons tanto ao fechar chats (frontend) quanto na compactacao periodica (backend).
 
 **Razoes:**
-- LLM entende contexto e semantica — nao depende de keywords exatas
-- Formato JSON fixo garante parsing deterministico
-- Reutiliza a infraestrutura de CLI ja existente (sem dependencia nova)
-- Janela de veto de 10 minutos permite correcao humana de erros de extracao
+- Zero custo adicional de LLM — execucao local e deterministica
+- Cobertura bilingue com ~20 regex patterns (decisoes e licoes)
+- Compactacao periodica (10min) garante que nenhuma conversa fique sem extracao
+- Fingerprint (`processed-conversations.json`) evita reprocessamento
 
-**Tradeoff:** Timeout de 30s para o CLI. Em falha de timeout, o arquivo pending e preservado para retry manual. Em falha de JSON invalido, o pending e removido para evitar loop infinito.
+**Tradeoff:** Menor precisao que LLM. Padroes heuristicos podem gerar falsos positivos ou perder insights sutis. Compensado pelo volume — melhor extrair a mais do que perder informacao.
 
 ### ADR-005: Design System CSS puro (sem Tailwind)
 
@@ -398,7 +399,10 @@ interface VaultEntry {
 }
 ```
 
-**Tag especial `#llm-extracted`:** Embutida no `content` (nao em `tags` separado) para sobreviver a chamadas de `updateEntry()`. Usada pelo frontend para exibir o badge 🤖 e o botao de veto nos primeiros 10 minutos.
+**Tags especiais de extracao automatica:**
+- `#compacted` + `#auto-extract` — entradas geradas pela compactacao periodica
+- `#auto-handoff` + `#session-close` — handoffs gerados ao fechar o chat
+- `#auto-extract` + `#session-close` — decisions/lessons extraidos ao fechar o chat
 
 ---
 
