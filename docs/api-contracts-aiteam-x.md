@@ -32,6 +32,7 @@ Documentação gerada a partir dos handlers em `app/api/`. Todas as rotas são s
 | GET | `/api/sprint` | Nenhuma | Lê `sprint-status.yaml` |
 | POST | `/api/sprint` | Nenhuma | Atualiza status de uma história |
 | POST | `/api/terminal/execute` | Apenas localhost | Executa shell e transmite stdout/stderr via SSE |
+| GET | `/api/version/check` | Nenhuma | Verifica atualização disponível no npm registry |
 | GET | `/api/workflows` | Nenhuma | Manifesto de workflows BMAD |
 
 ---
@@ -269,6 +270,13 @@ Documentação gerada a partir dos handlers em `app/api/`. Todas as rotas são s
 **Corpo:** `{ command, cwd? }` — máx. 4096 caracteres
 **Resposta:** SSE com eventos `stdout`, `stderr`, `error`, `exit`
 **Descrição:** Executa comando no shell do SO com streaming.
+
+---
+
+### `GET /api/version/check`
+
+**Resposta:** `200` `{ current, latest, hasUpdate, cachedAt, error? }`
+**Descrição:** Compara versão local (`package.json`) com a mais recente no npm registry (`aiteam-x`). Cache server-side de 30 minutos, timeout de 5s. Retorna `hasUpdate: true` se `latest > current` via comparação semver.
 
 ---
 

@@ -79,7 +79,8 @@ Abrir chat
     │       │
     │       ├─ 1. Checkpoint final salvo
     │       ├─ 2. Handoff gerado (últimas 6 mensagens)
-    │       └─ 3. Handoff salvo no vault → será injetado na próxima sessão
+    │       ├─ 3. Decisions e lessons extraídos da conversa (heurística PT+EN)
+    │       └─ 4. Tudo salvo no vault → será injetado na próxima sessão
     │
     ├─ [fechamento inesperado (aba/navegador)]
     │       │

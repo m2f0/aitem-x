@@ -19,9 +19,9 @@
 - **Tech Stack:** Next.js 15, React 19, TypeScript 5, Three.js 0.183, R3F 9.5, MiniSearch 7.2
 - **Entry Point:** `app/page.tsx` → health check → dashboard
 - **Padrão Arquitetural:** Monolito BFF + File System DB
-- **API Routes:** 17 endpoints (REST + SSE)
-- **Componentes:** ~44 componentes React (~6.200 LOC)
-- **LOC Total:** ~20.000
+- **API Routes:** 19 endpoints (REST + SSE)
+- **Componentes:** ~44 componentes React + hooks (~6.400 LOC)
+- **LOC Total:** ~21.000
 
 ---
 
@@ -35,7 +35,7 @@
 
 ### Referência Técnica
 
-- [Contratos de API](./api-contracts-aiteam-x.md) — todos os 17 endpoints com schemas de request/response
+- [Contratos de API](./api-contracts-aiteam-x.md) — todos os 19 endpoints com schemas de request/response
 - [Inventário de Componentes](./component-inventory-aiteam-x.md) — ~44 componentes, hierarquia, estado e padrões
 - [Guia de Desenvolvimento](./development-guide-aiteam-x.md) — setup, comandos, convenções e troubleshooting
 

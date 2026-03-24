@@ -41,7 +41,7 @@ AITeam-X é um **dashboard visual em pixel art** para orquestrar agentes de IA d
 |---------|-------|
 | LOC total | ~20.000 |
 | Componentes React | ~44 |
-| API Routes | 17 |
+| API Routes | 19 |
 | Assets 3D (Kenney) | ~2.100 arquivos |
 | Temas visuais | 2 (chibi, hybrid) |
 | Agentes BMAD | 14 (4 módulos) |
@@ -52,12 +52,15 @@ AITeam-X é um **dashboard visual em pixel art** para orquestrar agentes de IA d
 
 1. **Escritório Virtual 2D/3D** — salas interativas onde agentes são visualizados
 2. **Chat com Agentes IA** — comunicação via Cursor CLI ou ACP com streaming SSE
-3. **Sistema de Memória** — vault persistente por agente com busca BM25
-4. **Party Mode** — todos os agentes em uma sala para colaboração
-5. **Sprint Tracking** — acompanhamento de progresso via YAML
-6. **Easter Eggs** — Konami code e interações secretas
-7. **Ciclo Dia/Noite** — iluminação dinâmica baseada na hora local
-8. **Multi-modelo** — suporte a Claude, GPT, Gemini, Grok, Kimi via Cursor
+3. **Sistema de Memória** — vault persistente por agente com busca BM25 e compactação automática
+4. **Compactação Automática** — extração heurística de insights, recorte de conversas e consolidação periódica (10min)
+5. **Notificação de Atualização** — verifica npm registry e exibe banner quando há versão nova disponível
+6. **Menu de Ajuda** — acesso rápido a setup, documentação e bug reports
+7. **Party Mode** — todos os agentes em uma sala para colaboração
+8. **Sprint Tracking** — acompanhamento de progresso via YAML
+9. **Easter Eggs** — Konami code e interações secretas
+10. **Ciclo Dia/Noite** — iluminação dinâmica baseada na hora local
+11. **Multi-modelo** — suporte a Claude, GPT, Gemini, Grok, Kimi via Cursor
 
 ---
 

@@ -54,7 +54,7 @@ A arquitetura segue o padrão **BFF (Backend For Frontend)**: o frontend é uma 
 │              NEXT.JS SERVER                      │
 │  ┌───────────────┴──────────────────────────┐   │
 │  │          API Routes (BFF Layer)           │   │
-│  │  17 routes: agents, memory, session, etc. │   │
+│  │  19 routes: agents, memory, session, etc. │   │
 │  └──────┬───────────────┬───────────────────┘   │
 │         │               │                        │
 │  ┌──────┴──────┐ ┌──────┴──────┐                │
@@ -153,6 +153,22 @@ MainContent.sendToAgent()
 | ACP/Bridge | 2 | Modelos e health do ACP |
 | Workflows | 1 | Manifesto de workflows |
 | Terminal | 1 | Execução de shell (localhost) |
+| Version | 1 | Verificação de atualizações npm |
+
+### Verificação de Versão (`/api/version/check`)
+
+O sistema verifica periodicamente se existe uma versão mais recente do AITeam-X no npm registry:
+
+- **Servidor:** cache de 30 minutos, timeout de 5s para `registry.npmjs.org`, comparação semver
+- **Cliente:** hook `useVersionCheck` verifica no boot, ao ganhar foco (`visibilitychange`), e a cada 30 minutos via `setInterval`
+- **UI:** banner persistente no TopBar com link para release notes e botão de dismiss (salvo em `localStorage` por versão)
+
+### Scripts de Build Robustos
+
+Para resolver problemas recorrentes de corrupção do cache `.next`:
+
+- **`scripts/clean-start.mjs`:** mata processos Next.js existentes na porta, limpa `.next`, inicia `next dev`
+- **`scripts/safe-build.mjs`:** detecta e mata dev server ativo, limpa `.next`, executa `next build`
 
 ### Segurança
 

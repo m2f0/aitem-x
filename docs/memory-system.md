@@ -355,9 +355,11 @@ Remove checkpoints em `.memory/.vault/checkpoints/` com mais de 7 dias. Checkpoi
 | Critério | `Date.now() - checkpoint.savedAt > SEVEN_DAYS_MS` |
 | Checkpoints corrompidos | Removidos incondicionalmente |
 
-#### Step B: Recorte de conversas com extração heurística
+#### Step B: Extração heurística e recorte de conversas
 
-Para cada conversa em `.memory/conversations/` com mais de 20 mensagens, o sistema:
+Para **todas** as conversas em `.memory/conversations/`, o sistema extrai insights via pattern matching. Conversas com mais de 20 mensagens são adicionalmente recortadas. Um arquivo `processed-conversations.json` rastreia o hash de cada conversa para evitar reprocessamento redundante.
+
+Para conversas com mais de 20 mensagens:
 
 1. **Separa mensagens** em "antigas" (removidas) e "recentes" (últimas 20, preservadas)
 2. **Extrai insights das mensagens antigas** usando pattern matching em linhas do agente:
@@ -468,6 +470,10 @@ sequenceDiagram
 ### Formato do handoff automático
 
 O `saveHandoffToVault` extrai as últimas 6 mensagens da conversa, formata cada uma como `[User/Agent]: texto (até 200 chars)`, e salva como entrada no vault com tags `auto-handoff` e `session-close`.
+
+### Extração de insights ao fechar chat
+
+Além do handoff, o frontend também extrai decisions e lessons de **toda a conversa** usando os mesmos padrões heurísticos da compactação (regex PT+EN: `decidimos`, `escolhemos`, `will use`, `recomendação`, `stack principal`, `aprendemos`, `lição`, `risco`, etc.). Os insights extraídos são salvos como entradas no vault do agente com tags `auto-extract` e `session-close`.
 
 ---
 
@@ -739,8 +745,9 @@ node scripts/import-conversations.mjs
 
 | Fase | Feature | Prioridade | Status |
 |------|---------|-----------|--------|
-| v3.1 | Extração automatizada via LLM das conversas ao fechar sessões | Alta | Pendente |
-| v3.2 | Busca semântica com embeddings (além de BM25) | Média | Pendente |
-| v3.3 | Knowledge graph — wiki-links entre memórias de agentes | Baixa | Pendente |
-| v3.4 | Context profiles — ajustar injeção por tipo de tarefa | Baixa | Pendente |
+| v3.1 | Extração heurística de insights ao fechar sessão e na compactação | Alta | **Implementado** |
+| v3.2 | Extração via LLM (complementando heurística) | Média | Pendente |
+| v3.3 | Busca semântica com embeddings (além de BM25) | Média | Pendente |
+| v3.4 | Knowledge graph — wiki-links entre memórias de agentes | Baixa | Pendente |
+| v3.5 | Context profiles — ajustar injeção por tipo de tarefa | Baixa | Pendente |
 | v4.0 | Sincronização com Obsidian vault | Baixa | Pendente |

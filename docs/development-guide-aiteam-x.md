@@ -45,7 +45,8 @@ O wizard de configuração (`npm run setup`) cria o arquivo `aiteam.config.json`
 | Comando | Descrição |
 |---------|-----------|
 | `npm run dev` | Servidor de desenvolvimento em `http://localhost:3000` |
-| `npm run build` | Build de produção |
+| `npm run dev:clean` | Dev server com limpeza automática de cache `.next` e kill de processos na porta |
+| `npm run build` | Build de produção seguro (via `safe-build.mjs` — mata dev server, limpa cache, builda) |
 | `npm run start` | Servidor de produção |
 | `npm run lint` | Verificação ESLint |
 | `npm run test` | Executa testes (Vitest) |
@@ -63,7 +64,8 @@ O projeto segue a convenção do Next.js 15 App Router:
 - **`lib/`** — Lógica de negócio e utilitários (server + client)
 - **`public/`** — Assets estáticos
 - **`docs/`** — Documentação + estado runtime (file-system DB)
-- **`scripts/`** — Utilitários CLI
+- **`scripts/`** — Utilitários CLI (`cli.mjs`, `clean-start.mjs`, `safe-build.mjs`)
+- **`hooks/`** — React hooks customizados (`useVersionCheck.ts`)
 
 ---
 
@@ -211,3 +213,19 @@ sudo chown -R $(whoami):staff ~/.cursor/chats/
 lsof -i :3000   # Identificar processo
 kill -9 <PID>   # Encerrar
 ```
+
+### CSS Não Carrega / Página Sem Estilo
+
+Causado por corrupção do cache `.next`. Solução definitiva:
+
+```bash
+npm run dev:clean   # Mata processos, limpa .next, reinicia
+```
+
+Ou manualmente:
+
+```bash
+rm -rf .next && npm run dev
+```
+
+O script `scripts/clean-start.mjs` automatiza esses passos para evitar conflitos de porta e cache corrompido.
