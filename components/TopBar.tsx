@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDashboardContext } from "./AgentsProvider";
 import {
   getMuted, setMuted, playSound,
@@ -23,6 +23,8 @@ export function TopBar({ onEgg, onOpenVault }: TopBarProps) {
   const [time, setTime] = useState("");
   const [muted, setMutedState] = useState(true);
   const [bgmOn, setBgmOn] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMutedState(getMuted());
@@ -75,6 +77,15 @@ export function TopBar({ onEgg, onOpenVault }: TopBarProps) {
     }
   };
 
+  useEffect(() => {
+    if (!helpOpen) return;
+    const handleClick = (e: MouseEvent) => {
+      if (helpRef.current && !helpRef.current.contains(e.target as Node)) setHelpOpen(false);
+    };
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [helpOpen]);
+
   return (
     <header className="top-bar">
       <span className="top-bar__title" onClick={() => onEgg?.("title")} style={{ cursor: "pointer" }}>
@@ -110,6 +121,40 @@ export function TopBar({ onEgg, onOpenVault }: TopBarProps) {
           </button>
         )}
         <ThemePicker />
+        <div className="help-menu" ref={helpRef}>
+          <button
+            className="topbar-btn"
+            onClick={() => { setHelpOpen((v) => !v); playSound("click"); }}
+            title="Ajuda"
+            aria-label="Menu de ajuda"
+          >
+            ❓
+          </button>
+          {helpOpen && (
+            <div className="help-menu__dropdown">
+              <button
+                className="help-menu__item"
+                onClick={() => { window.location.href = "/setup"; }}
+              >
+                ⚙️ Setup
+              </button>
+              <button
+                className="help-menu__item"
+                onClick={() => { window.open("https://github.com/INOSX/AITeam#readme", "_blank"); setHelpOpen(false); }}
+              >
+                📖 Documentação
+              </button>
+              <button
+                className="help-menu__item"
+                onClick={() => { window.open("https://github.com/INOSX/AITeam/issues", "_blank"); setHelpOpen(false); }}
+              >
+                🐛 Reportar Bug
+              </button>
+              <div className="help-menu__divider" />
+              <span className="help-menu__version">v{APP_VERSION}</span>
+            </div>
+          )}
+        </div>
         <span className="top-bar__clock" onClick={() => onEgg?.("clock")} style={{ cursor: "pointer" }}>TIME {time}</span>
       </div>
     </header>

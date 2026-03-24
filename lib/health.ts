@@ -57,7 +57,6 @@ export async function checkHealth(): Promise<HealthReport> {
 
   const setupComplete =
     configExists &&
-    config.setupComplete &&
     discovery.bmadFound &&
     discovery.agents.length > 0;
 
