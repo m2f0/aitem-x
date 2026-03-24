@@ -82,6 +82,14 @@ export async function updateIndex(entry: VaultEntry): Promise<void> {
   persistIndex();
 }
 
+export async function removeFromIndex(id: string): Promise<void> {
+  const ms = getIndex();
+  if (ms.has(id)) {
+    ms.discard(id);
+    persistIndex();
+  }
+}
+
 export interface SearchOptions {
   agentId?: string;
   category?: VaultCategory;

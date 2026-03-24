@@ -345,6 +345,36 @@ export function MainContent() {
     return () => window.removeEventListener("beforeunload", handler);
   }, []);
 
+  // Periodic memory compaction (every 10 min)
+  useEffect(() => {
+    const COMPACT_INTERVAL = 10 * 60_000;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const runCompact = () => {
+      fetch("/api/memory/compact", { method: "POST" })
+        .then((r) => r.json())
+        .then((result) => {
+          if (result.timestamp) {
+            console.log("[memory-compact]", result);
+          }
+        })
+        .catch(() => {});
+    };
+
+    // Check if compaction is needed on mount
+    fetch("/api/memory/compact")
+      .then((r) => r.json())
+      .then((data) => {
+        const last = data.lastCompaction?.timestamp;
+        const elapsed = last ? Date.now() - new Date(last).getTime() : Infinity;
+        if (elapsed > COMPACT_INTERVAL) runCompact();
+      })
+      .catch(() => {});
+
+    timer = setInterval(runCompact, COMPACT_INTERVAL);
+    return () => clearInterval(timer);
+  }, []);
+
   useEffect(() => {
     if (filteredAgents.length === 0) return;
     const prev = prevLocationsRef.current;

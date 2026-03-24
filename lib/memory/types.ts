@@ -50,3 +50,12 @@ export interface InjectContext {
   recovering?: boolean;  // true se há checkpoint recente para recuperar
   recoverySnapshot?: ConversationMessage[];
 }
+
+export interface CompactionResult {
+  timestamp: string;
+  checkpointsCleaned: number;
+  conversationsTrimmed: number;
+  vaultEntriesMerged: number;
+  indexRebuilt: boolean;
+  legacyFilesCleaned: number;
+}
