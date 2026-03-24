@@ -34,6 +34,87 @@ interface SaveSetupInput {
   user: string;
   language: string;
   locations: Record<BmadModule, Location>;
+  agentNames?: Record<string, string>;
+}
+
+function renameAgentsInFiles(bmadRoot: string, agentNames: Record<string, string>) {
+  const absRoot = path.resolve(process.cwd(), bmadRoot);
+  const csvPath = path.join(absRoot, "bmad/_cfg/agent-manifest.csv");
+
+  if (!fs.existsSync(csvPath)) return;
+
+  let csv = fs.readFileSync(csvPath, "utf-8");
+  const lines = csv.split("\n");
+  const headers = lines[0];
+  const cols = headers.split(",").map((h) => h.trim());
+  const nameIdx = cols.indexOf("name");
+  const displayNameIdx = cols.indexOf("displayName");
+  if (nameIdx === -1 || displayNameIdx === -1) return;
+
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    const values = parseCSVLineForRename(lines[i]);
+    const agentId = values[nameIdx]?.replace(/"/g, "").trim();
+    const newName = agentNames[agentId];
+    if (!newName || !agentId) continue;
+
+    const oldDisplayName = values[displayNameIdx]?.replace(/"/g, "").trim();
+    if (oldDisplayName === newName) continue;
+
+    values[displayNameIdx] = `"${newName}"`;
+    lines[i] = values.join(",");
+
+    updateAgentMdFile(absRoot, agentId, oldDisplayName, newName);
+  }
+
+  fs.writeFileSync(csvPath, lines.join("\n"), "utf-8");
+}
+
+function parseCSVLineForRename(line: string): string[] {
+  const result: string[] = [];
+  let current = "";
+  let inQuotes = false;
+  for (const char of line) {
+    if (char === '"') { inQuotes = !inQuotes; current += char; }
+    else if (char === "," && !inQuotes) { result.push(current); current = ""; }
+    else { current += char; }
+  }
+  result.push(current);
+  return result;
+}
+
+function updateAgentMdFile(absRoot: string, agentId: string, oldName: string, newName: string) {
+  const candidates = [
+    path.join(absRoot, `bmad`),
+    path.join(absRoot, `.cursor/rules/bmad`),
+  ];
+
+  for (const base of candidates) {
+    try {
+      const dirs = fs.readdirSync(base, { withFileTypes: true });
+      for (const dir of dirs) {
+        if (!dir.isDirectory() || dir.name.startsWith("_")) continue;
+        const agentsDir = path.join(base, dir.name, "agents");
+        if (!fs.existsSync(agentsDir)) continue;
+        for (const ext of [".md", ".mdc"]) {
+          const filePath = path.join(agentsDir, `${agentId}${ext}`);
+          if (!fs.existsSync(filePath)) continue;
+          let content = fs.readFileSync(filePath, "utf-8");
+          const replaced = content.replace(
+            new RegExp(`(<agent[^>]*\\sname=")${escapeRegex(oldName)}"`, "i"),
+            `$1${newName}"`
+          );
+          if (replaced !== content) {
+            fs.writeFileSync(filePath, replaced, "utf-8");
+          }
+        }
+      }
+    } catch { /* skip */ }
+  }
+}
+
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 export async function saveSetupConfig(
@@ -64,6 +145,11 @@ export async function saveSetupConfig(
 
     // ── Update BMAD config.yaml files with user settings ─────
     updateBmadConfigs(data.bmadRoot, data.user, data.language, data.projectName);
+
+    // ── Rename agents if requested ─────────────────────────────
+    if (data.agentNames && Object.keys(data.agentNames).length > 0) {
+      renameAgentsInFiles(data.bmadRoot, data.agentNames);
+    }
 
     // ── Create .memory directory + project context ──────────────
     const memoryDir = path.resolve(process.cwd(), ".memory");

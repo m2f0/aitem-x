@@ -5374,6 +5374,45 @@ body {
   font-weight: normal;
 }
 
+/* ── Wizard: Agent rename grid ── */
+.wizard-agents-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wizard-agents-grid .wizard-field--inline {
+  grid-template-columns: 1fr 180px;
+  align-items: center;
+}
+
+.wizard-field-label--agent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wizard-agent-id {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.75rem;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 1px 6px;
+  border-radius: 3px;
+  color: var(--color-accent-green, #00ff88);
+}
+
+.wizard-agent-module {
+  font-size: 0.65rem;
+  color: var(--color-text-muted, #888);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.wizard-input--agent {
+  font-size: 0.85rem;
+  padding: 4px 8px;
+}
+
 /* ── Wizard: Saving phase ── */
 .wizard-phase--saving {
   display: flex;
