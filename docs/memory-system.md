@@ -1,24 +1,24 @@
-# Sistema de Memoria Persistente - AITeam Team Overview
+# Sistema de Memória Persistente — AITeam
 
-**Versao:** 2.1
-**Atualizado:** 2026-03-17
-**Status:** Implementado e em producao
+**Versão:** 3.0
+**Atualizado:** 2026-03-24
+**Status:** Implementado e em produção
 
 ---
 
-## 1. Visao Geral
+## 1. Visão Geral
 
-O sistema resolve o problema de "morte de contexto" (*context death*): a cada nova sessao, agentes de IA perdem todo conhecimento acumulado. A solucao e uma arquitetura de cinco camadas complementares que persiste, estrutura, extrai, busca e injeta memoria automaticamente.
+O sistema de memória resolve o problema de *context death*: a cada nova sessão, agentes de IA perdem todo conhecimento acumulado. A solução é uma arquitetura de cinco camadas complementares que persiste, estrutura, busca, injeta e compacta memória automaticamente.
 
 ```
 ┌──────────────────────────────────────────────────┐
-│         Camada 5: Extracao via LLM               │
-│  extract.ts spawna Cursor CLI em sessao nova     │
-│  e extrai decisoes/licoes/handoffs/tasks         │
+│         Camada 5: Compactação Automática          │
+│  compact.ts limpa checkpoints expirados,          │
+│  recorta conversas, consolida vault e reindexe    │
 ├──────────────────────────────────────────────────┤
-│         Camada 4: Injecao de Contexto             │
-│  buildContext() compoe memoria relevante          │
-│  e a injeta no prompt de novas sessoes            │
+│         Camada 4: Injeção de Contexto             │
+│  inject.ts compõe memória relevante               │
+│  e a injeta no prompt de novas sessões            │
 ├──────────────────────────────────────────────────┤
 │         Camada 3: Busca BM25                      │
 │  MiniSearch indexa o vault e recupera             │
@@ -28,35 +28,54 @@ O sistema resolve o problema de "morte de contexto" (*context death*): a cada no
 │  Storage estruturado por agente e categoria       │
 │  Markdown com frontmatter de ID e tags            │
 ├──────────────────────────────────────────────────┤
-│         Camada 1: Persistencia de Sessoes         │
-│  Chat sessions + historico de conversas           │
+│         Camada 1: Persistência de Sessões         │
+│  Chat sessions + histórico de conversas           │
 │  Checkpoints para recovery                        │
 └──────────────────────────────────────────────────┘
 ```
 
+### Fluxo de dados simplificado
+
+```mermaid
+flowchart LR
+    UI["Frontend\n(MainContent)"] -->|auto-save 30s| CONV["Conversas\n(.memory/conversations/)"]
+    UI -->|checkpoint 30s| CP["Checkpoints\n(.vault/checkpoints/)"]
+    UI -->|fechar agente| HO["Handoff\n(vault/handoffs.md)"]
+    HO --> VAULT["Memory Vault\n(.memory/{agentId}/)"]
+    COMPACT["Compactação\n(compact.ts)"] -->|extração heurística| VAULT
+    COMPACT -->|recorta| CONV
+    COMPACT -->|limpa| CP
+    VAULT --> SEARCH["Índice BM25\n(search.ts)"]
+    SEARCH --> INJECT["Injeção\n(inject.ts)"]
+    VAULT --> INJECT
+    INJECT -->|prompt enriquecido| AGENT["Cursor Agent CLI"]
+```
+
 ---
 
-## 2. Camada 1: Persistencia de Sessoes
+## 2. Camada 1: Persistência de Sessões
 
 ### Chat Sessions (`docs/chat-sessions.json`)
 
-Mapeia `agentId` → `chatId` do Cursor CLI para permitir retomar sessoes com `--resume`.
+Mapeia `agentId` → `chatId` do Cursor CLI para permitir retomar sessões com `--resume`.
 
 ```json
 { "bmad-master": "chat_abc123", "dev": "chat_def456" }
 ```
 
-### Historico de Conversas (`.memory/conversations/`)
+### Histórico de Conversas (`.memory/conversations/`)
 
-Auto-salvo a cada 30s via `setInterval` e no `beforeunload` via `sendBeacon`.
+Auto-salvo a cada 30s via `setInterval` no frontend e no `beforeunload` via `sendBeacon`.
 
 ```
 .memory/conversations/
-├── bmad-master_2026-03-15T23-04-23-463Z.json
-└── dev_2026-03-16T10-15-00-000Z.json
+├── bmad-master.json
+├── dev.json
+└── tech-writer.json
 ```
 
 Formato de cada arquivo:
+
 ```json
 {
   "agentId": "bmad-master",
@@ -70,16 +89,31 @@ Formato de cada arquivo:
 
 ### Checkpoints (`.memory/.vault/checkpoints/{agentId}.json`)
 
-Salvos automaticamente pelo `POST /api/memory/sleep`. Usados para recovery quando o servidor reinicia no meio de uma sessao ativa. Validos por 2 horas (`TWO_HOURS_MS = 7_200_000`).
+Salvos automaticamente a cada 30s pelo frontend para cada agente com bubble aberta. Também salvos via `sendBeacon` ao fechar o navegador. Válidos por 7 dias (`SEVEN_DAYS_MS = 7 * 24 * 3_600_000`). Checkpoints expirados são removidos automaticamente pela Camada 5 (Compactação).
 
 ```json
 {
   "agentId": "bmad-master",
   "savedAt": 1773679871839,
   "messages": [...],
-  "chatId": "chat_abc123"
+  "chatId": "chat_abc123",
+  "modelId": "claude-opus-4-6"
 }
 ```
+
+Cada checkpoint armazena as **últimas 50 mensagens** da conversa.
+
+### API de Sessão (`lib/memory/session.ts`)
+
+```typescript
+checkpoint(agentId, messages, chatId?, modelId?)  // salva snapshot em .vault/checkpoints/
+recover(agentId)                                   // lê checkpoint se < 7 dias, null caso contrário
+sleep(agentId, messages, summary)                  // salva handoff no vault + checkpoint
+```
+
+**Fluxo `recover`:**
+- Checkpoint válido (< 7 dias) → `InjectContext.recovering = true` → injetado no prompt
+- Checkpoint expirado ou ausente → sessão fresca
 
 ---
 
@@ -90,28 +124,27 @@ Salvos automaticamente pelo `POST /api/memory/sleep`. Usados para recovery quand
 ```
 .memory/
 ├── _project.md                    # Contexto global do projeto (injetado em todos os agentes)
-├── project.md                     # Alias do _project.md
-├── {agentId}/                     # Diretorio por agente
-│   ├── decisions.md               # Decisoes tecnicas e arquiteturais
-│   ├── lessons.md                 # Licoes aprendidas e bugs corrigidos
-│   ├── handoffs.md                # Resumos de sessao (mais recente primeiro)
+├── {agentId}/                     # Diretório por agente
+│   ├── decisions.md               # Decisões técnicas e arquiteturais
+│   ├── lessons.md                 # Lições aprendidas e bugs corrigidos
+│   ├── handoffs.md                # Resumos de sessão (mais recente primeiro)
 │   ├── tasks.md                   # Tarefas abertas (checkboxes [ ] / [x])
 │   └── projects.md                # Contexto de projeto por agente
-├── conversations/                 # Historico raw (gitignored)
+├── conversations/                 # Histórico raw (gitignored)
 └── .vault/
-    ├── index.json                 # Indice BM25 persistido do MiniSearch
-    ├── checkpoints/{agentId}.json # Checkpoints de sessao
-    └── pending/{agentId}.json     # Fila de extracao LLM (um arquivo por agente)
+    ├── index.json                 # Índice BM25 persistido do MiniSearch
+    ├── compact-log.json           # Resultado da última compactação
+    └── checkpoints/{agentId}.json # Checkpoints de sessão
 ```
 
 ### Categorias (`VaultCategory`)
 
 | Categoria | Uso |
 |-----------|-----|
-| `decisions` | Decisoes tecnicas tomadas ("decidimos usar SSE", "vamos adotar...") |
-| `lessons` | Licoes aprendidas, bugs corrigidos, insights ("aprendi", "o problema era...") |
-| `handoffs` | Resumo de cada sessao — gerado pelo LLM via `extract.ts` (v2.1) ou manualmente |
-| `tasks` | Tarefas abertas no formato `- [ ] descricao` |
+| `decisions` | Decisões técnicas tomadas ("decidimos usar SSE", "vamos adotar...") |
+| `lessons` | Lições aprendidas, bugs corrigidos, insights ("aprendi", "o problema era...") |
+| `handoffs` | Resumo de cada sessão — gerado pelo frontend ao fechar o agente |
+| `tasks` | Tarefas abertas no formato `- [ ] descrição` |
 | `projects` | Contexto do projeto (stack, arquitetura, objetivos) |
 
 ### Formato de Entrada no Markdown
@@ -120,46 +153,66 @@ Salvos automaticamente pelo `POST /api/memory/sleep`. Usados para recovery quand
 <!-- id:1773679871839 -->
 ## 2026-03-16T16:51 · #react #typescript #components
 
-Conteudo da memoria em markdown livre.
+Conteúdo da memória em markdown livre.
 
 ---
 ```
 
-- `id` e `Date.now()` garantindo unicidade
-- Tags extraidas automaticamente via `/#(\w+)/g` do conteudo
+- `id` é `Date.now()` garantindo unicidade (com incremento monotônico para colisões)
+- Tags extraídas automaticamente via `/#(\w+)/g` do conteúdo
 - Entradas ordenadas por `id` decrescente (mais recente primeiro)
-- Tag `#llm-extracted` indica entradas criadas pela Camada 5 (extracao via LLM)
+- Tags `#compacted` e `#auto-extract` indicam entradas criadas pela Camada 5 (compactação)
 
 ### API do Vault (`lib/memory/vault.ts`)
 
 ```typescript
-readCategory(agentId, category)              // le todas as entradas de uma categoria
-appendEntry(agentId, category, content, tags) // cria nova entrada (enfileirada, thread-safe)
-updateEntry(agentId, category, id, content)   // atualiza entrada existente
-deleteEntry(agentId, category, id)            // remove entrada
-listAgents()                                  // lista todos os agentes com vault
-getCategoryCounts(agentId)                    // contagem por categoria
+readCategory(agentId, category): Promise<VaultEntry[]>
+appendEntry(agentId, category, content, tags?): Promise<VaultEntry>
+updateEntry(agentId, category, id, content): Promise<void>
+deleteEntry(agentId, category, id): Promise<void>
+listAgents(): Promise<string[]>
+getCategoryCounts(agentId): Promise<Record<VaultCategory, number>>
 ```
 
-Escritas sao serializadas via `writeQueue` (Promise chain) para evitar race conditions.
+### Serialização de Escritas
+
+Todas as escritas no vault são serializadas via `writeQueue` (Promise chain). Isso evita race conditions quando múltiplas operações concorrentes tentam modificar o mesmo arquivo markdown:
+
+```typescript
+export let writeQueue: Promise<void> = Promise.resolve();
+
+function enqueue<T>(fn: () => Promise<T>): Promise<T> {
+  const result = writeQueue.then(fn);
+  writeQueue = result.then(() => {}, () => {});
+  return result;
+}
+```
+
+Falhas em uma operação não bloqueiam a fila — a cadeia avança independentemente.
+
+### Atualização do Índice de Busca
+
+Após cada `appendEntry` e `deleteEntry`, o vault faz um `dynamic import("./search")` para atualizar o índice BM25. Erros nessa atualização são silenciados — o índice será reconstruído na próxima compactação.
 
 ---
 
 ## 4. Camada 3: Busca BM25 (`lib/memory/search.ts`)
 
-O indice MiniSearch e construido sobre todas as entradas do vault. Persistido em `.memory/.vault/index.json` para evitar reconstrucao a cada request.
+O índice MiniSearch é construído sobre todas as entradas do vault. Persistido em `.memory/.vault/index.json` para evitar reconstrução a cada request.
 
 ### Funcionamento
 
-1. Na primeira busca: le todos os arquivos do vault e constroi o indice
+1. Na primeira busca: lê todos os arquivos do vault e constrói o índice
 2. Nas buscas seguintes: carrega `index.json` do disco
-3. Ao criar nova entrada (`appendEntry`): atualiza o indice via `updateIndex(entry)`
+3. Ao criar nova entrada (`appendEntry`): atualiza o índice via `updateIndex(entry)`
+4. Ao deletar entrada (`deleteEntry`): remove do índice via `removeFromIndex(id)`
 
 ### API de Busca
 
 ```typescript
 search(query, { agentId?, category?, limit? }): Promise<SearchResult[]>
-updateIndex(entry): Promise<void>
+updateIndex(entry: VaultEntry): Promise<void>
+removeFromIndex(id: string): Promise<void>
 buildIndex(): Promise<void>
 ```
 
@@ -171,34 +224,45 @@ interface SearchResult {
 }
 ```
 
-### Campos indexados
+### Configuração do MiniSearch
 
-- `content` — texto completo da entrada
-- `tags` — tags extraidas (`#react`, `#typescript`, etc.)
+| Parâmetro | Valor |
+|-----------|-------|
+| Campos indexados | `content`, `tags` |
+| Campos armazenados | `id`, `date`, `content`, `tags`, `agentId`, `category` |
+| Fuzzy matching | `0.2` |
+| Prefix search | `true` |
+| Limite padrão | `10` resultados |
+
+### Construção do Snippet
+
+O snippet é construído encontrando a primeira ocorrência de uma palavra do query no conteúdo. Uma janela de ~30 caracteres antes e 120 caracteres totais é extraída para dar contexto ao resultado.
 
 ---
 
-## 5. Camada 4: Injecao de Contexto (`lib/memory/inject.ts`)
+## 5. Camada 4: Injeção de Contexto (`lib/memory/inject.ts`)
 
-Chamado em `POST /api/agents/command` ao iniciar uma nova sessao de chat.
+Chamado em `POST /api/agents/command` ao iniciar uma nova sessão de chat.
 
 ### `buildContext(agentId, command)`
 
 Monta o `InjectContext` com budget de 2.000 tokens:
 
-| Fonte | Metodo | Limite |
+| Fonte | Método | Limite |
 |-------|--------|--------|
-| Contexto global do projeto | `project.md` (leitura direta) | sem limite |
-| Ultimo handoff | `readCategory(agentId, "handoffs")[0]` | 1 entrada |
-| Decisoes relevantes | `search(command, { category: "decisions" })` | top 3 |
-| Licoes relevantes | `search(command, { category: "lessons" })` | top 2 |
+| Contexto global do projeto | `_project.md` (leitura direta) | sem limite |
+| Último handoff | `readCategory(agentId, "handoffs")[0]` | 1 entrada |
+| Decisões relevantes | `search(command, { category: "decisions" })` | top 3 |
+| Lições relevantes | `search(command, { category: "lessons" })` | top 2 |
 | Tarefas abertas | `readCategory(agentId, "tasks")` filtrado por `[ ]` | todas |
-| Recovery snapshot | `recover(agentId)` | ultimas 3 msgs |
+| Recovery snapshot | `recover(agentId)` | últimas 3 msgs |
+
+**Estimativa de tokens:** `Math.ceil(text.length / 4)` — heurística simples baseada na proporção média caracteres/tokens.
 
 **Corte por token budget** (ordem de descarte se > 2.000 tokens):
 1. Lessons descartadas primeiro
 2. Decisions descartadas em segundo
-3. Handoff descartado por ultimo (mais valioso)
+3. Handoff descartado por último (mais valioso)
 
 ### `buildTextBlock(ctx)`
 
@@ -208,16 +272,16 @@ Converte `InjectContext` em bloco de texto injetado no prompt:
 ## MEMORY CONTEXT
 
 Project:
-[conteudo de project.md]
+[conteúdo de _project.md]
 
 Last Session:
-[ultimo handoff]
+[último handoff]
 
 Relevant Decisions:
-- [snippet de decisao relevante]
+- [snippet de decisão relevante]
 
 Relevant Lessons:
-- [snippet de licao relevante]
+- [snippet de lição relevante]
 
 Open Tasks:
 - [ ] tarefa aberta
@@ -229,175 +293,439 @@ Recovering previous session:
 ---
 ```
 
-### Fluxo completo no pipeline do agente
+### `buildMemoryInstructions(agentId)`
+
+Gera instruções para que o agente saiba onde escrever memórias diretamente no filesystem:
 
 ```
-POST /api/agents/command
-│
-├── getChatId(agentId) ← docs/chat-sessions.json
-│
-├── [chatId null] → Nova sessao
-│   ├── buildContext(agentId, command) → InjectContext
-│   ├── buildTextBlock(ctx) → bloco de memoria
-│   ├── getAgentMdcContent() ← .cursor/rules/bmad/
-│   └── prompt = persona + memoria + comando do usuario
-│
-├── [chatId existe] → Sessao existente
-│   └── prompt = comando do usuario apenas
-│
-└── spawn cursor-agent --resume <chatId> -- <prompt>
-    └── Stream SSE → frontend
+## MEMORY: When asked to save/learn/remember, WRITE to files (don't just say you will).
+Shared: .memory/_project.md | Personal: .memory/{agentId}/{decisions,lessons,tasks,handoffs}.md
+```
+
+### `buildProjectScopeBlock(projectName, workspace)`
+
+Quando o AITeam-X está instalado dentro de outro projeto, injeta um bloco de escopo para que agentes analisem o projeto host e não a infraestrutura do dashboard.
+
+### Fluxo completo no pipeline do agente
+
+```mermaid
+flowchart TD
+    CMD["POST /api/agents/command"] --> CHAT{"chatId existe?"}
+    CHAT -->|Não| NEW["Nova sessão"]
+    NEW --> BC["buildContext(agentId, command)"]
+    BC --> BT["buildTextBlock(ctx)"]
+    BT --> MDC["getAgentMdcContent()"]
+    MDC --> PROMPT["prompt = persona + memória + comando"]
+    CHAT -->|Sim| RESUME["Sessão existente"]
+    RESUME --> SIMPLE["prompt = comando do usuário"]
+    PROMPT --> SPAWN["spawn cursor-agent"]
+    SIMPLE --> SPAWN
+    SPAWN --> SSE["Stream SSE → frontend"]
 ```
 
 ---
 
-## 6. Camada 5: Extracao via LLM (`lib/memory/extract.ts`)
+## 6. Camada 5: Compactação Automática (`lib/memory/compact.ts`)
 
-**Novidade v2.1.** Ao encerrar uma sessao, o sistema spawna o Cursor Agent CLI em uma **nova sessao** com o transcript da conversa e extrai memorias estruturadas automaticamente.
+O sistema de compactação resolve o crescimento indefinido do vault. Um endpoint (`POST /api/memory/compact`) executa cinco etapas sequenciais. O frontend dispara a compactação automaticamente a cada 10 minutos.
 
-### Fluxo de encerramento de sessao
+### Trigger automático (frontend)
 
-```
-Usuario fecha janela do agente
-       │
-       ▼
-handleCloseWithHandoff() — components/MainContent.tsx
-       │
-       ▼
-POST /api/memory/sleep
-  ├── sleep(agentId, messages, summary?)   → checkpoint + handoff manual (se summary)
-  └── enqueuePending(agentId, messages, chatId?)  → .memory/.vault/pending/{agentId}.json
-       │
-       ▼ (trigger manual ou automatico)
-POST /api/memory/extract
-       │
-       ▼
-lib/memory/extract.ts — processPending(agentId)
-  ├── le .memory/.vault/pending/{agentId}.json
-  └── spawn cursor-agent NOVA SESSAO + transcript como prompt
-       │
-       ▼
-  parse JSON defensivo (regex + slice(0, MAX))
-  → appendEntry() por categoria com tag #llm-extracted
-  → remove pending file
-       │
-       ▼
-Memory Vault (.memory/{agentId}/)
-  decisions.md / lessons.md / handoffs.md / tasks.md / projects.md
+O `MainContent.tsx` verifica na montagem se a última compactação foi há mais de 10 minutos. Se sim, executa `POST /api/memory/compact`. Um `setInterval` de 10 minutos mantém a compactação periódica enquanto o dashboard estiver aberto.
+
+### As cinco etapas (Steps A–E)
+
+```mermaid
+flowchart TD
+    START["POST /api/memory/compact"] --> A["Step A\ncleanStaleCheckpoints()"]
+    A --> B["Step B\ntrimConversations()"]
+    B --> C["Step C\ncapVaultEntries()"]
+    C --> D["Step D\nrebuildSearchIndex()"]
+    D --> E["Step E\ncleanLegacyFiles()"]
+    E --> LOG["Persiste compact-log.json"]
 ```
 
-### API de Extracao (`lib/memory/extract.ts`)
+#### Step A: Limpeza de checkpoints expirados
 
-```typescript
-enqueuePending(agentId, messages, chatId?)   // grava pending file
-parseExtractedJson(output)                   // parse defensivo do output do CLI
-processPending(agentId)                      // executa extracao completa
-listPendingAgents()                          // lista agentes com pending files
+Remove checkpoints em `.memory/.vault/checkpoints/` com mais de 7 dias. Checkpoints corrompidos (JSON inválido) também são removidos.
+
+| Parâmetro | Valor |
+|-----------|-------|
+| Threshold | 7 dias |
+| Critério | `Date.now() - checkpoint.savedAt > SEVEN_DAYS_MS` |
+| Checkpoints corrompidos | Removidos incondicionalmente |
+
+#### Step B: Recorte de conversas com extração heurística
+
+Para cada conversa em `.memory/conversations/` com mais de 20 mensagens, o sistema:
+
+1. **Separa mensagens** em "antigas" (removidas) e "recentes" (últimas 20, preservadas)
+2. **Extrai insights das mensagens antigas** usando pattern matching em linhas do agente:
+   - **Decisões**: detectadas por regex (`/\bdecid/i`, `/\bescolh/i`, `/\bwill use\b/i`, etc.)
+   - **Lições**: detectadas por regex (`/\blearned\b/i`, `/\bimportante/i`, `/\bdiscovery/i`, etc.)
+   - Máximo 10 decisões e 10 lições por conversa recortada
+   - Cada insight limitado a 300 caracteres
+   - Apenas linhas com mais de 15 caracteres são analisadas
+3. **Persiste os insights** no vault via `appendEntry()` com tags `["compacted", "auto-extract"]`
+4. **Gera um handoff compactado** com as últimas 3 mensagens do agente na porção removida, com tag `["compacted", "auto-handoff"]`
+5. **Reescreve o arquivo de conversa** contendo apenas as 20 mensagens mais recentes
+
+| Parâmetro | Valor |
+|-----------|-------|
+| MAX_CONVERSATION_MESSAGES | 20 |
+| Patterns de decisão | 10 regex (PT + EN) |
+| Patterns de lição | 10 regex (PT + EN) |
+| Max insights por conversa | 10 decisões + 10 lições |
+| Limite por insight | 300 chars |
+| Comprimento mínimo de linha | 15 chars |
+
+**Regex de decisão:**
+```
+/\bdecid/i, /\bchose\b/i, /\bwill use\b/i, /\bdecisão/i,
+/\bescolh/i, /\boptamos/i, /\badotamos/i, /\bvamos usar\b/i,
+/\bwent with\b/i, /\bsettled on\b/i
 ```
 
-### Formato do Pending File (`.memory/.vault/pending/{agentId}.json`)
+**Regex de lição:**
+```
+/\blearned\b/i, /\bimportant/i, /\bnote:/i, /\baprendemos/i,
+/\bimportante/i, /\blição/i, /\bdiscovery/i, /\binsight/i,
+/\bdescobr/i, /\bobserv/i
+```
+
+#### Step C: Consolidação de categorias do vault
+
+Para cada agente e cada categoria, se o número de entradas excede 30:
+
+1. **Mantém as 20 mais recentes**
+2. **Consolida as restantes** em uma única entrada-resumo com prefixo "Compacted N older entries:"
+3. Cada entrada consolidada é representada como `- [data] preview (200 chars)`
+4. **Reescreve o arquivo de categoria** com 21 entradas (20 originais + 1 resumo)
+
+| Parâmetro | Valor |
+|-----------|-------|
+| MAX_VAULT_ENTRIES_PER_CATEGORY | 30 (trigger) |
+| KEEP_VAULT_ENTRIES | 20 (retidas) |
+
+#### Step D: Reconstrução do índice de busca
+
+Deleta `index.json` e chama `buildIndex()` via dynamic import de `search.ts`. Garante consistência após as operações de trimming e capping que alteram o vault diretamente.
+
+#### Step E: Limpeza de arquivos legados
+
+Remove dois tipos de arquivo:
+
+1. **Arquivos `.md.bak`**: gerados pelo `migrate.ts` durante a migração flat → vault
+2. **Arquivos `.md` flat de agentes**: removidos quando já existe um diretório vault correspondente
+
+### API de Compactação
+
+#### `GET /api/memory/compact`
+
+Retorna o resultado da última compactação executada (lido de `.vault/compact-log.json`).
+
+```json
+{
+  "lastCompaction": {
+    "timestamp": "2026-03-24T10:30:00.000Z",
+    "checkpointsCleaned": 3,
+    "conversationsTrimmed": 2,
+    "vaultEntriesMerged": 15,
+    "indexRebuilt": true,
+    "legacyFilesCleaned": 1
+  }
+}
+```
+
+#### `POST /api/memory/compact`
+
+Executa a compactação completa. **Restrito a localhost** (rejeita requests com `x-forwarded-for` ou `x-real-ip` externo).
+
+---
+
+## 7. Geração de Handoffs
+
+Handoffs são gerados pelo frontend (`MainContent.tsx`) ao fechar a janela de chat de um agente.
+
+### Fluxo de fechamento
+
+```mermaid
+sequenceDiagram
+    participant U as Usuário
+    participant FE as MainContent.tsx
+    participant CP as /api/memory/checkpoint
+    participant VL as /api/memory/vault
+
+    U->>FE: Fecha bubble (×) ou drawer
+    FE->>FE: Filtra mensagens não-internas
+    FE->>CP: POST checkpoint (agentId, messages, modelId)
+    FE->>FE: saveHandoffToVault()
+    FE->>FE: Formata últimas 6 mensagens
+    FE->>VL: POST entry (category: "handoffs", tags: auto-handoff, session-close)
+    FE->>FE: Dismiss bubble/drawer
+```
+
+### Formato do handoff automático
+
+O `saveHandoffToVault` extrai as últimas 6 mensagens da conversa, formata cada uma como `[User/Agent]: texto (até 200 chars)`, e salva como entrada no vault com tags `auto-handoff` e `session-close`.
+
+---
+
+## 8. Migração Flat → Vault (`lib/memory/migrate.ts`)
+
+Converte arquivos de memória no formato antigo (flat `.md` por agente) para a estrutura vault por diretório/categoria.
+
+### Fluxo
+
+1. Varre `.memory/` buscando arquivos `.md` (excluindo `_` e `.` prefixos)
+2. Para cada arquivo: quebra em seções `## Título`
+3. Classifica cada seção em uma `VaultCategory` via `SECTION_MAP` (PT + EN, com fuzzy match)
+4. Persiste cada seção como entrada no vault via `appendEntry()`
+5. Renomeia o arquivo original para `.md.bak` (idempotência: `.bak` existente ou diretório vault já criado → skip)
+
+### Mapeamento de seções
+
+| Seção (header) | Categoria vault |
+|----------------|----------------|
+| Decisões, Decisões Técnicas, Decisions | `decisions` |
+| Aprendizados, Notas de Sessão, Lessons, Findings, Notes | `lessons` |
+| Tarefas, Tasks | `tasks` |
+| Contexto, Contexto de Projeto, Context, Projects | `projects` |
+| Handoffs | `handoffs` |
+| *(fallback para qualquer seção não reconhecida)* | `lessons` |
+
+### API
+
+`POST /api/memory/migrate` — restrito a localhost. Retorna `{ migrated: string[], skipped: string[] }`.
+
+---
+
+## 9. APIs REST
+
+| Rota | Método | Descrição |
+|------|--------|-----------|
+| `/api/memory` | GET | Carrega conversas (todas ou por agentId) |
+| `/api/memory` | POST | Salva conversas, apêndice de memória, init project |
+| `/api/memory/vault` | GET | Lista agentes, conta categorias, lê entradas |
+| `/api/memory/vault` | POST | Cria nova entrada |
+| `/api/memory/vault` | PUT | Atualiza entrada existente |
+| `/api/memory/vault` | DELETE | Remove entrada |
+| `/api/memory/search` | GET | Busca BM25 no vault |
+| `/api/memory/checkpoint` | GET | Recupera checkpoint de sessão |
+| `/api/memory/checkpoint` | POST | Salva checkpoint de sessão |
+| `/api/memory/compact` | GET | Retorna resultado da última compactação |
+| `/api/memory/compact` | POST | Executa compactação completa (localhost only) |
+| `/api/memory/migrate` | POST | Migra arquivos flat `.md` para estrutura vault (localhost only) |
+
+### `GET /api/memory/search` — Parâmetros
+
+| Param | Tipo | Obrigatório | Default |
+|-------|------|-------------|---------|
+| `q` | string | sim | — |
+| `agentId` | string | não | todos |
+| `category` | VaultCategory | não | todas |
+| `limit` | number | não | 10 (max 100) |
+
+### `POST /api/memory/checkpoint` — Body
 
 ```json
 {
   "agentId": "bmad-master",
+  "messages": [{ "role": "user", "text": "..." }],
   "chatId": "chat_abc123",
-  "queuedAt": 1773679871839,
-  "messages": [
-    { "role": "user", "text": "..." },
-    { "role": "agent", "text": "..." }
-  ]
+  "modelId": "claude-opus-4-6"
 }
 ```
 
-**Nota:** Um arquivo por agente — se `sleep()` for chamado duas vezes rapidamente, apenas a sessao mais recente e extraida (limitacao conhecida, aceita).
+### `POST /api/memory/vault` — Body
 
-### Prompt de Extracao
-
-Enviado ao Cursor CLI em sessao nova (sem `--resume`). Solicita JSON com:
-- `decisions` — escolhas tecnicas/arquiteturais (max 3)
-- `lessons` — bugs corrigidos, insights (max 3)
-- `handoffs` — paragrafo resumo da sessao (sempre 1)
-- `tasks` — itens abertos em formato checkbox (max 3)
-- `projects` — contexto de projeto novo (max 3)
-
-### Tratamento de Erros
-
-| Cenario | Comportamento |
-|---------|--------------|
-| CLI nao disponivel | Pending file permanece para retry manual |
-| Output nao e JSON valido | Pending file removido, sem entradas salvas |
-| Timeout CLI (>30s) | Pending file permanece, erro na response |
-| Sem pending file | `skipped: true` na response |
-
-### Tag `#llm-extracted` e Janela de Veto (10 min)
-
-Entradas criadas pela extracao LLM recebem `#llm-extracted` embutido no texto do conteudo. O `MemoryVault.tsx` detecta essas entradas e exibe:
-- Badge `🤖 llm` por 10 minutos apos a criacao
-- Botao `✕` para descartar rapidamente (chama `handleDelete`)
-
-Apos 10 minutos a entrada vira entrada normal (badge some).
+```json
+{
+  "agentId": "bmad-master",
+  "category": "decisions",
+  "content": "Decidimos usar SSE em vez de WebSockets.",
+  "tags": ["sse", "architecture"]
+}
+```
 
 ---
 
-## 7. Session Lifecycle (`lib/memory/session.ts`)
+## 10. Tipos TypeScript (`lib/memory/types.ts`)
 
 ```typescript
-checkpoint(agentId, messages, chatId?)  // salva snapshot em .vault/checkpoints/
-recover(agentId)                         // le checkpoint se < 2h, null caso contrario
-sleep(agentId, messages, summary)        // salva handoff no vault (se summary nao-vazio) + checkpoint
+type VaultCategory = "decisions" | "lessons" | "tasks" | "projects" | "handoffs";
+
+const VAULT_CATEGORIES: VaultCategory[] = [
+  "decisions", "lessons", "tasks", "projects", "handoffs",
+];
+
+interface ConversationMessage {
+  role: "user" | "agent";
+  text: string;
+  internal?: boolean;   // mensagens internas não são salvas em checkpoints/handoffs
+}
+
+interface VaultEntry {
+  id: string;           // Date.now().toString()
+  date: string;         // ISO datetime "2026-03-16T14:32"
+  content: string;      // markdown livre
+  tags: string[];       // extraídas via /#(\w+)/g
+  agentId: string;
+  category: VaultCategory;
+}
+
+interface Checkpoint {
+  agentId: string;
+  savedAt: number;      // Date.now()
+  messages: ConversationMessage[];
+  chatId?: string;
+  modelId?: string;
+}
+
+interface SearchResult {
+  entry: VaultEntry;
+  score: number;
+  snippet: string;      // ~120 chars
+}
+
+interface InjectContext {
+  projectContext: string;
+  handoff?: string;
+  decisions: SearchResult[];
+  lessons: SearchResult[];
+  tasks: string[];
+  tokenEstimate: number;
+  recovering?: boolean;
+  recoverySnapshot?: ConversationMessage[];
+}
+
+interface CompactionResult {
+  timestamp: string;
+  checkpointsCleaned: number;
+  conversationsTrimmed: number;
+  vaultEntriesMerged: number;
+  indexRebuilt: boolean;
+  legacyFilesCleaned: number;
+}
 ```
-
-**Fluxo `sleep` (v2.1):**
-1. Se `summary` nao-vazio: `appendEntry(agentId, "handoffs", summary)` — persiste resumo manual
-2. `checkpoint(agentId, messages)` — salva snapshot das ultimas 50 mensagens
-3. *(Caller: `POST /api/memory/sleep` tambem chama `enqueuePending()` para extracao LLM)*
-
-**Fluxo `recover`:**
-- Checkpoint valido (< 2h) → `InjectContext.recovering = true` → injetado no prompt
-- Checkpoint expirado ou ausente → sessao fresca
 
 ---
 
-## 8. APIs REST
+## 11. Grafo de Dependências entre Módulos
 
-| Rota | Metodo | Descricao |
-|------|--------|-----------|
-| `/api/memory/vault` | GET | Lista agentes, conta categorias, le entradas |
-| `/api/memory/vault` | POST | Cria nova entrada |
-| `/api/memory/vault` | PUT | Atualiza entrada existente |
-| `/api/memory/vault` | DELETE | Remove entrada |
-| `/api/memory/search` | POST | Busca BM25 no vault |
-| `/api/memory/checkpoint` | POST | Salva checkpoint de sessao (uso interno) |
-| `/api/memory/sleep` | POST | Encerra sessao: checkpoint + enfileira extracao LLM |
-| `/api/memory/extract` | POST | Trigger manual de extracao LLM (agente ou --all) |
-| `/api/memory/migrate` | POST | Migra arquivos flat `.md` para estrutura vault |
-| `/api/memory` | GET/POST | Conversas (load, save) e project init |
+```mermaid
+graph TD
+    TYPES["types.ts"] --> VAULT["vault.ts"]
+    TYPES --> SEARCH["search.ts"]
+    TYPES --> SESSION["session.ts"]
+    TYPES --> INJECT["inject.ts"]
+    TYPES --> COMPACT["compact.ts"]
+    TYPES --> MIGRATE["migrate.ts"]
 
-### `POST /api/memory/sleep` — Body
+    VAULT -->|readCategory, appendEntry| SEARCH
+    VAULT -->|appendEntry| SESSION
+    VAULT -->|readCategory, appendEntry, listAgents| COMPACT
 
-```json
-{ "agentId": "bmad-master", "messages": [...], "summary": "opcional" }
+    SEARCH -->|search| INJECT
+    VAULT -->|readCategory| INJECT
+    SESSION -->|recover| INJECT
+
+    SEARCH -.->|dynamic import buildIndex| COMPACT
+    VAULT -.->|dynamic import updateIndex/removeFromIndex| SEARCH
+
+    style TYPES fill:#f9f,stroke:#333
+    style VAULT fill:#bbf,stroke:#333
+    style SEARCH fill:#bfb,stroke:#333
+    style INJECT fill:#fbb,stroke:#333
+    style COMPACT fill:#fbf,stroke:#333
 ```
 
-### `POST /api/memory/extract` — Body e Response
+**Dependências circulares evitadas** via `dynamic import()`:
+- `vault.ts` → `search.ts`: atualização de índice após append/delete (try/catch, silencia erros)
+- `compact.ts` → `search.ts`: reconstrução de índice após compactação
 
-```json
-// Agente especifico
-{ "agentId": "bmad-master" }
-→ { "agentId": "bmad-master", "extracted": { "decisions": 2, "lessons": 1, "handoffs": 1, "tasks": 0, "projects": 0 }, "skipped": false }
+---
 
-// Todos os agentes com pending
-{ "all": true }
-→ { "results": [{ "agentId": "...", "extracted": {...}, "skipped": false }] }
+## 12. Layout do Sistema de Arquivos
+
+```
+.memory/
+├── _project.md                         # Contexto global — injetado em todos os agentes
+├── bmad-master/                        # Vault do agente bmad-master
+│   ├── decisions.md                    #   Decisões técnicas
+│   ├── lessons.md                      #   Lições aprendidas
+│   ├── handoffs.md                     #   Resumos de sessão
+│   ├── tasks.md                        #   Tarefas abertas
+│   └── projects.md                     #   Contexto do projeto
+├── dev/                                # Vault do agente dev
+│   └── ...
+├── conversations/                      # Histórico raw (gitignored)
+│   ├── bmad-master.json
+│   └── dev.json
+└── .vault/                             # Dados internos do sistema
+    ├── index.json                      # Índice BM25 (MiniSearch)
+    ├── compact-log.json                # Log da última compactação
+    └── checkpoints/                    # Checkpoints de sessão
+        ├── bmad-master.json
+        └── dev.json
 ```
 
 ---
 
-## 9. Scripts
+## 13. Gitignore e Versionamento
 
-### `scripts/import-conversations.mjs` — Import por keyword
+| Caminho | Versionar | Razão |
+|---------|-----------|-------|
+| `.memory/_project.md` | Sim | Contexto curado do projeto |
+| `.memory/{agentId}/` | Sim | Vault estruturado com memórias valiosas |
+| `.memory/.vault/index.json` | Não | Reconstruído automaticamente |
+| `.memory/.vault/compact-log.json` | Não | Log operacional, regenerado a cada compactação |
+| `.memory/.vault/checkpoints/` | Não | Dados voláteis de sessão |
+| `.memory/conversations/` | Não | Volume alto, dados transientes |
+| `docs/chat-sessions.json` | Não | IDs de sessão voláteis |
 
-Importa o historico de conversas existente (`.memory/conversations/`) para o vault usando keyword matching.
+---
+
+## 14. Padrões de Tratamento de Erros
+
+O sistema adota uma filosofia de **resiliência silenciosa**: falhas em subsistemas não bloqueiam o fluxo principal.
+
+| Módulo | Cenário de falha | Comportamento |
+|--------|-------------------|--------------|
+| `vault.ts` | Dynamic import de search falha | Silenciado — índice atualizado na próxima compactação |
+| `vault.ts` | Arquivo de categoria inexistente | Retorna array vazio |
+| `session.ts` | Checkpoint corrompido (JSON inválido) | Retorna `null` — sessão fresca |
+| `session.ts` | Checkpoint expirado (> 7 dias) | Retorna `null` |
+| `search.ts` | `index.json` ausente | Reconstrói índice do zero na próxima busca |
+| `compact.ts` | Conversa corrompida | Pula o arquivo, continua com as demais |
+| `compact.ts` | Rebuild do índice falha | `indexRebuilt: false` no resultado |
+| `compact.ts` | Falha ao deletar arquivo legado | Silenciado via try/catch |
+| `inject.ts` | Busca BM25 falha | Contexto injetado sem decisões/lições |
+
+---
+
+## 15. Constantes do Sistema
+
+| Constante | Valor | Módulo | Propósito |
+|-----------|-------|--------|-----------|
+| `TOKEN_BUDGET` | 2000 | inject.ts | Limite de tokens no contexto injetado |
+| `SEVEN_DAYS_MS` | 604.800.000 | session.ts, compact.ts | Validade de checkpoints |
+| `MAX_CONVERSATION_MESSAGES` | 20 | compact.ts | Trigger para recorte de conversas |
+| `MAX_VAULT_ENTRIES_PER_CATEGORY` | 30 | compact.ts | Trigger para consolidação |
+| `KEEP_VAULT_ENTRIES` | 20 | compact.ts | Entradas retidas após consolidação |
+| `COMPACT_INTERVAL` | 600.000 (10 min) | MainContent.tsx | Frequência de compactação automática |
+| Checkpoint size | 50 msgs | session.ts | Mensagens retidas no checkpoint |
+| Handoff preview | 6 msgs | MainContent.tsx | Mensagens usadas para gerar handoff |
+| Search fuzzy | 0.2 | search.ts | Tolerância de fuzzy matching |
+| Search limit default | 10 | search.ts | Resultados por busca |
+
+---
+
+## 16. Script Utilitário
+
+### `scripts/import-conversations.mjs`
+
+Importa o histórico de conversas existente (`.memory/conversations/`) para o vault usando keyword matching.
 
 **O que importa:** handoffs, decisions (keywords PT+EN), lessons (keywords PT+EN), projects (`_project.md`)
 
@@ -405,63 +733,14 @@ Importa o historico de conversas existente (`.memory/conversations/`) para o vau
 node scripts/import-conversations.mjs
 ```
 
-### `scripts/extract-memories.mjs` — Extracao via LLM (v2.1)
-
-Processa conversas historicas via LLM. Requer servidor Next.js rodando.
-
-**Deduplicacao:** `.memory/.vault/extracted-sessions.json` registra sessoes ja processadas (chave = timestamp do arquivo mais antigo do grupo de sessao).
-
-```bash
-node scripts/extract-memories.mjs --agent bmad-master   # agente especifico
-node scripts/extract-memories.mjs --all                 # todos os agentes
-node scripts/extract-memories.mjs --all --dry-run       # preview sem salvar
-```
-
 ---
 
-## 10. UI: Memory Vault (`components/MemoryVault.tsx`)
-
-Painel acessivel pelo botao cerebro (🧠) na TopBar. Permite:
-- Navegar agentes e categorias
-- Ler entradas com data e tags
-- Criar, editar e deletar entradas
-- Buscar por texto via BM25
-- **v2.1:** Badge `🤖 llm` + botao de veto para entradas `#llm-extracted` recentes (10 min)
-
----
-
-## 11. Utilitario Compartilhado (`lib/bmad/cursor-agent.ts`)
-
-Extraido em v2.1 para uso por `command/route.ts` e `extract.ts`.
-
-```typescript
-resolveCursorAgent(): CursorAgentPaths  // localiza node.exe e index.js do Cursor CLI
-getAgentEnv(): NodeJS.ProcessEnv        // env com NODE_COMPILE_CACHE e CURSOR_INVOKED_AS
-```
-
----
-
-## 12. Gitignore e Versionamento
-
-| Caminho | Versionar | Razao |
-|---------|-----------|-------|
-| `.memory/_project.md` | Sim | Contexto curado do projeto |
-| `.memory/{agentId}/` | Sim | Vault estruturado com memorias valiosas |
-| `.memory/.vault/index.json` | Nao | Reconstruido automaticamente |
-| `.memory/.vault/checkpoints/` | Nao | Dados volateis de sessao |
-| `.memory/.vault/pending/` | Nao | Fila transiente de extracao |
-| `.memory/.vault/extracted-sessions.json` | Nao | Registro de dedup do script batch |
-| `.memory/conversations/` | Nao | Volume alto, dados transientes |
-| `docs/chat-sessions.json` | Nao | IDs de sessao volateis |
-
----
-
-## 13. Evolucao Planejada
+## 17. Evolução Planejada
 
 | Fase | Feature | Prioridade | Status |
 |------|---------|-----------|--------|
-| v2.1 | Extracao automatica de memorias via LLM das conversas | Alta | **Implementado** |
-| v2.2 | Busca semantica com embeddings (alem de BM25) | Media | Pendente |
-| v2.3 | Knowledge graph — wiki-links entre memorias de agentes | Baixa | Pendente |
-| v2.4 | Context profiles — ajustar injecao por tipo de tarefa | Baixa | Pendente |
-| v3.0 | Sincronizacao com Obsidian vault | Baixa | Pendente |
+| v3.1 | Extração automatizada via LLM das conversas ao fechar sessões | Alta | Pendente |
+| v3.2 | Busca semântica com embeddings (além de BM25) | Média | Pendente |
+| v3.3 | Knowledge graph — wiki-links entre memórias de agentes | Baixa | Pendente |
+| v3.4 | Context profiles — ajustar injeção por tipo de tarefa | Baixa | Pendente |
+| v4.0 | Sincronização com Obsidian vault | Baixa | Pendente |
