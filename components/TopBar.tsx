@@ -11,6 +11,7 @@ import { ThemePicker } from "./ThemePicker";
 import { useTheme } from "./ThemeProvider";
 import { getThemeMeta } from "@/lib/theme";
 import { useVersionCheck } from "@/hooks/useVersionCheck";
+import { UpdateModal } from "./UpdateModal";
 
 interface TopBarProps {
   onEgg?: (eggId: string) => void;
@@ -26,6 +27,7 @@ export function TopBar({ onEgg, onOpenVault }: TopBarProps) {
   const [muted, setMutedState] = useState(true);
   const [bgmOn, setBgmOn] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [showUpdateModal, setShowUpdateModal] = useState(false);
   const helpRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -163,21 +165,32 @@ export function TopBar({ onEgg, onOpenVault }: TopBarProps) {
     </header>
     {showBanner && versionInfo && (
       <div className="update-banner">
-        <span className="update-banner__text">
+        <span
+          className="update-banner__text"
+          onClick={() => setShowUpdateModal(true)}
+          style={{ cursor: "pointer" }}
+          role="button"
+          tabIndex={0}
+        >
           Nova versao disponivel: <strong>v{versionInfo.latest}</strong> (atual: v{versionInfo.current})
         </span>
-        <a
+        <button
           className="update-banner__action"
-          href="https://github.com/INOSX/AITeam/releases"
-          target="_blank"
-          rel="noopener noreferrer"
+          onClick={() => setShowUpdateModal(true)}
         >
-          Ver Release
-        </a>
+          Atualizar
+        </button>
         <button className="update-banner__dismiss" onClick={dismissUpdate} title="Dispensar">
           ✕
         </button>
       </div>
+    )}
+    {showUpdateModal && versionInfo && (
+      <UpdateModal
+        currentVersion={versionInfo.current}
+        latestVersion={versionInfo.latest}
+        onClose={() => setShowUpdateModal(false)}
+      />
     )}
     </>
   );
