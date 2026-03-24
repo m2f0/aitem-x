@@ -14,6 +14,7 @@
 
 import { spawn } from "child_process";
 import fs from "fs";
+import net from "net";
 import path from "path";
 
 const C = {
@@ -50,9 +51,10 @@ function writeConfig(config) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function waitForServer(url, timeoutMs = 60000) {
+async function waitForServer(url, timeoutMs = 60000, abortFn) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
+    if (abortFn?.()) return false;
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(2000) });
       if (res.ok || res.status === 307 || res.status === 302) return true;
@@ -62,11 +64,13 @@ async function waitForServer(url, timeoutMs = 60000) {
   return false;
 }
 
-async function isPortInUse(port) {
-  try {
-    const res = await fetch(`http://localhost:${port}`, { signal: AbortSignal.timeout(2000) });
-    return res.ok || res.status === 307 || res.status === 302;
-  } catch { return false; }
+function isPortInUse(port) {
+  return new Promise((resolve) => {
+    const srv = net.createServer();
+    srv.once("error", (err) => resolve(err.code === "EADDRINUSE"));
+    srv.once("listening", () => { srv.close(); resolve(false); });
+    srv.listen(port);
+  });
 }
 
 async function findAvailablePort(startPort, maxAttempts = 20) {
@@ -142,24 +146,30 @@ async function main() {
     env: { ...process.env, PORT: String(actualPort) },
   });
 
+  let serverDied = false;
+  serverProcess.on("exit", (code) => { serverDied = true; });
   serverProcess.stderr.on("data", (data) => {
     const line = data.toString().trim();
+    if (line.includes("EADDRINUSE")) {
+      serverDied = true;
+    }
     if (line.toLowerCase().includes("error")) console.log("\n" + C.red(`  ✗ ${line}`));
   });
 
   const spinner = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
   let si = 0;
   const spin = setInterval(() => {
+    if (serverDied) return;
     process.stdout.write(`\r  ${C.cyan(spinner[si++ % spinner.length])} Iniciando servidor...`);
   }, 100);
 
-  const ready = await waitForServer(actualUrl);
+  const ready = await waitForServer(actualUrl, 60000, () => serverDied);
   clearInterval(spin);
   process.stdout.write("\r" + " ".repeat(50) + "\r");
 
-  if (!ready) {
+  if (!ready || serverDied) {
     console.log(C.red("  ✗ Servidor não respondeu. Tente: npm run dev"));
-    if (serverProcess) serverProcess.kill();
+    if (serverProcess && !serverDied) serverProcess.kill();
     process.exit(1);
   }
   console.log(C.green(`  ✓ Servidor pronto em ${actualUrl}`));
