@@ -136,43 +136,10 @@ export function buildTextBlock(ctx: InjectContext): string {
  */
 export function buildMemoryInstructions(agentId: string): string {
   const dir = memoryDir();
-  const agentVaultDir = path.join(dir, agentId);
-  const projFile = path.join(dir, "_project.md");
 
   return [
-    "## MEMORY SYSTEM — How to Save Memories",
-    "",
-    "You have REAL access to the file system. When asked to save, learn, or remember something,",
-    "you MUST actually write to files. Do NOT just say you will — DO it using file write/edit tools.",
-    "",
-    "### Shared Project Memory (all agents read this)",
-    `File: ${projFile}`,
-    "Format: Markdown with sections ## Stack & Architecture, ## Decisões Técnicas, ## Preferências do Usuário, ## Notas Importantes",
-    "Use this for project-wide context: tech stack, architecture decisions, user preferences, conventions.",
-    "",
-    "### Your Personal Vault (per-agent, per-category)",
-    `Directory: ${agentVaultDir}/`,
-    "Categories (one .md file each): decisions.md, lessons.md, tasks.md, projects.md, handoffs.md",
-    "Entry format:",
-    "```",
-    "<!-- id:TIMESTAMP -->",
-    "## YYYY-MM-DDTHH:MM · #tag1 #tag2",
-    "",
-    "Content here.",
-    "",
-    "---",
-    "```",
-    "Create the directory and file if they don't exist.",
-    "Prepend new entries at the top of the file (newest first).",
-    "",
-    "### When to Save",
-    "- User explicitly asks to save/learn/remember → ALWAYS write to files",
-    "- Important decision made → write to decisions.md",
-    "- Lesson learned from an error or analysis → write to lessons.md",
-    "- Session ending → write a handoff summary to handoffs.md",
-    "- Project analysis completed → update _project.md with findings",
-    "",
-    "CRITICAL: Actually use your file write tools. The user WILL check if files were written.",
+    "## MEMORY: When asked to save/learn/remember, WRITE to files (don't just say you will).",
+    `Shared: ${path.join(dir, "_project.md")} | Personal: ${path.join(dir, agentId)}/{decisions,lessons,tasks,handoffs}.md`,
     "---",
   ].join("\n");
 }
@@ -183,36 +150,15 @@ export function buildMemoryInstructions(agentId: string): string {
  * host project's code, not the AITeam-X dashboard infrastructure.
  */
 export function buildProjectScopeBlock(projectName: string, workspace: string): string {
-  const isOwnProject = !projectName || projectName === "AITEAM-X" || projectName === "aiteam-x";
+  const lower = (projectName || "").toLowerCase();
+  const isOwnProject = !projectName || lower === "aiteam-x" || lower === "aiteam" || lower === "ai-team";
 
   if (isOwnProject) return "";
 
   return [
-    "## PROJECT SCOPE — IMPORTANT",
-    "",
-    `The project you are working on is "${projectName}", located at: ${workspace}`,
-    "",
-    "AITeam-X is the DASHBOARD/TOOL you are running inside. It is NOT the project.",
-    "When the user asks to analyze, review, or work on 'the project' or 'our project',",
-    "they mean the HOST project — NOT the AITeam-X dashboard code.",
-    "",
-    "### Directories to IGNORE (AITeam-X infrastructure):",
-    "- app/ (Next.js pages/routes for the dashboard UI)",
-    "- components/ (React components for the dashboard)",
-    "- lib/ (AITeam-X backend libraries)",
-    "- scripts/ (AITeam-X CLI and setup scripts)",
-    "- .memory/ (AITeam-X memory system storage)",
-    "- docs/ that are about AITeam-X itself (architecture.md, user-guide.md, etc.)",
-    "",
-    "### Directories to FOCUS ON (the host project):",
-    "- src/ (if present — main source code)",
-    "- Any directories NOT listed above",
-    "- The host project's own config files (not aiteam.config.json, not next.config.ts from AITeam-X)",
-    "- bmad/ and .cursor/rules/bmad/ (BMAD agent definitions — these ARE relevant)",
-    "",
-    "When analyzing the project, start by understanding the host project's structure,",
-    "its package.json dependencies (ignoring AITeam-X deps like next, react, three),",
-    "and its own source code.",
+    `## SCOPE: Project is "${projectName}" at ${workspace}. AITeam-X is just the dashboard tool.`,
+    "When user says 'the project', analyze the HOST project code, NOT app/, components/, lib/, scripts/ (AITeam-X infra).",
+    "Focus on src/, bmad/, and other host project directories.",
     "---",
   ].join("\n");
 }
