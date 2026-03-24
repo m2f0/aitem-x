@@ -439,16 +439,38 @@ export function MainContent() {
       .join("\n");
     const handoffContent = `Session closed with ${messages.length} messages.\n\n${summary}`;
 
-    fetch("/api/memory/vault", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        agentId,
-        category: "handoffs",
-        content: handoffContent,
-        tags: ["auto-handoff", "session-close"],
-      }),
-    }).catch(() => {});
+    const headers = { "Content-Type": "application/json" };
+    const vaultPost = (category: string, content: string, tags: string[]) =>
+      fetch("/api/memory/vault", {
+        method: "POST", headers,
+        body: JSON.stringify({ agentId, category, content, tags }),
+      }).catch(() => {});
+
+    // Save handoff summary
+    vaultPost("handoffs", handoffContent, ["auto-handoff", "session-close"]);
+
+    // Extract decisions and lessons from agent messages
+    const agentTexts = messages.filter((m) => m.role === "agent").map((m) => m.text);
+    const decisionRx = /\b(decidimos|decidi|decisão\s+(foi|tomada|de)|chose\s+to|will\s+use|going\s+with|optamos\s+por|adotamos|vamos\s+usar|went\s+with|settled\s+on|we\s+decided|we\s+chose|conclus[aã]o:)\b/i;
+    const lessonRx = /\b(we\s+learned|lesson:|note:|aprendemos|li[çc][aã]o|insight:|descoberta:|observa[çc][aã]o:|importante:|important:|takeaway)\b/i;
+
+    const decisions: string[] = [];
+    const lessons: string[] = [];
+    for (const text of agentTexts) {
+      for (const line of text.split("\n")) {
+        const t = line.trim();
+        if (t.length < 15) continue;
+        if (decisionRx.test(t) && decisions.length < 10) decisions.push(t.slice(0, 300));
+        else if (lessonRx.test(t) && lessons.length < 10) lessons.push(t.slice(0, 300));
+      }
+    }
+
+    if (decisions.length > 0) {
+      vaultPost("decisions", decisions.map((d) => `- ${d}`).join("\n"), ["auto-extract", "session-close"]);
+    }
+    if (lessons.length > 0) {
+      vaultPost("lessons", lessons.map((l) => `- ${l}`).join("\n"), ["auto-extract", "session-close"]);
+    }
   }, []);
 
   const handleCloseWithHandoff = useCallback((agentId: string) => {

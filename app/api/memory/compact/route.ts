@@ -12,11 +12,14 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const forwardedFor = req.headers.get("x-forwarded-for");
+  const forwardedFor = req.headers.get("x-forwarded-for") ?? "";
   const remoteAddr = req.headers.get("x-real-ip") ?? "";
+  const host = req.headers.get("host") ?? "";
+  const localAddrs = ["", "127.0.0.1", "::1", "::ffff:127.0.0.1"];
   const isLocalhost =
-    !forwardedFor &&
-    (remoteAddr === "" || remoteAddr === "127.0.0.1" || remoteAddr === "::1");
+    localAddrs.includes(remoteAddr) &&
+    (forwardedFor === "" || localAddrs.includes(forwardedFor.split(",")[0].trim())) &&
+    (host.startsWith("localhost") || host.startsWith("127.0.0.1"));
 
   if (!isLocalhost) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
