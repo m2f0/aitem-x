@@ -46,11 +46,19 @@ export function useVersionCheck() {
   useEffect(() => {
     check();
 
+    // Re-check when tab regains focus
     const onVisibility = () => {
       if (document.visibilityState === "visible") check();
     };
     document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+
+    // Periodic check for users who keep the dashboard open all day
+    const interval = setInterval(check, DEBOUNCE_MS);
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      clearInterval(interval);
+    };
   }, [check]);
 
   const showBanner = !!info?.hasUpdate && !dismissed;
