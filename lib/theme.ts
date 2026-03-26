@@ -1,4 +1,4 @@
-export type ThemeId = "pixel-bots" | "chibi" | "hybrid";
+export type ThemeId = "pixel-bots" | "chibi" | "hybrid" | "teams";
 
 export type AvatarSizeVar = "room" | "workspace" | "sidebar" | "bar" | "detail" | "list" | "mini";
 
@@ -32,10 +32,17 @@ export const THEMES: ThemeMeta[] = [
     hasImageAvatars: true,
     logo: "/images/logos/hybrid2.png",
   },
+  {
+    id: "teams",
+    label: "Teams",
+    description: "Visual corporativo inspirado no Microsoft Teams",
+    hasImageAvatars: false,
+    logo: null,
+  },
 ];
 
 const STORAGE_KEY = "aiteam-theme";
-const DEFAULT_THEME: ThemeId = "pixel-bots";
+const DEFAULT_THEME: ThemeId = "teams";
 
 export function getStoredTheme(): ThemeId {
   if (typeof window === "undefined") return DEFAULT_THEME;
@@ -49,7 +56,7 @@ export function setStoredTheme(id: ThemeId): void {
 }
 
 export function isValidTheme(value: string): value is ThemeId {
-  return value === "pixel-bots" || value === "chibi" || value === "hybrid";
+  return value === "pixel-bots" || value === "chibi" || value === "hybrid" || value === "teams";
 }
 
 export function getThemeMeta(id: ThemeId): ThemeMeta {

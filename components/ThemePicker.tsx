@@ -17,6 +17,10 @@ const THEME_PREVIEWS: Record<ThemeId, { colors: string[]; icon: string }> = {
     colors: ["#0d1117", "#3b82f6", "#22d3ee", "#475569"],
     icon: "⚡",
   },
+  teams: {
+    colors: ["#1f1f1f", "#6264a7", "#6bb700", "#292929"],
+    icon: "💼",
+  },
 };
 
 export function ThemePicker() {

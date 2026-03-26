@@ -110,12 +110,14 @@ export function ChatDrawer({
     document.addEventListener("pointerup", onUp);
   }, []);
 
-  // Scroll to bottom when conversation or streaming updates
+  // Scroll to bottom when conversation updates, streaming, or agent changes
   useEffect(() => {
-    if (bodyRef.current) {
-      bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
-    }
-  }, [conversation, isThinking, activeResponse?.text]);
+    const el = bodyRef.current;
+    if (!el) return;
+    requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+  }, [agent.id, conversation, isThinking, activeResponse?.text]);
 
   // Focus input and reload history on agent change
   useEffect(() => {

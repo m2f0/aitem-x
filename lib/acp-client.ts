@@ -43,6 +43,7 @@ export interface AcpSessionResult {
 }
 
 type NotificationHandler = (method: string, params: unknown) => void;
+type SessionNotificationHandler = (method: string, params: unknown) => void;
 
 interface PendingRequest {
   resolve: (result: unknown) => void;
@@ -58,6 +59,7 @@ export class AcpClient {
   private nextId = 1;
   private pending = new Map<number, PendingRequest>();
   private notificationHandler: NotificationHandler | null = null;
+  private sessionHandlers = new Map<string, SessionNotificationHandler>();
   private initialized = false;
   private _closed = false;
 
@@ -142,6 +144,14 @@ export class AcpClient {
 
   onNotification(handler: NotificationHandler): void {
     this.notificationHandler = handler;
+  }
+
+  addSessionHandler(sessionId: string, handler: SessionNotificationHandler): void {
+    this.sessionHandlers.set(sessionId, handler);
+  }
+
+  removeSessionHandler(sessionId: string): void {
+    this.sessionHandlers.delete(sessionId);
   }
 
   async createSession(cwd: string, mode: "agent" | "plan" | "ask" = "ask"): Promise<AcpSessionResult> {
@@ -232,8 +242,20 @@ export class AcpClient {
       return;
     }
 
-    if (msg.method && this.notificationHandler) {
-      this.notificationHandler(msg.method, msg.params);
+    if (msg.method) {
+      const params = msg.params as Record<string, unknown> | undefined;
+      const sessionId = params?.sessionId as string | undefined;
+
+      if (sessionId && this.sessionHandlers.has(sessionId)) {
+        this.sessionHandlers.get(sessionId)!(msg.method, msg.params);
+      } else if (this.sessionHandlers.size === 1) {
+        const [, handler] = [...this.sessionHandlers.entries()][0];
+        handler(msg.method, msg.params);
+      } else if (this.notificationHandler) {
+        this.notificationHandler(msg.method, msg.params);
+      } else if (this.sessionHandlers.size > 1) {
+        console.warn(`[ACP] Notification without sessionId dropped (${this.sessionHandlers.size} concurrent sessions): ${msg.method}`);
+      }
     }
   }
 }

@@ -911,6 +911,1780 @@ html[data-theme="hybrid"][data-time="evening"] {
   --ambient-overlay: rgba(200, 120, 50, 0.02);
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   TEAMS — Microsoft Teams Dark Mode
+   Corporate flat design: Segoe UI, muted borders, purple brand,
+   circular avatars, no pixel art, no glow, no ambient effects
+   ═══════════════════════════════════════════════════════════════ */
+
+html[data-theme="teams"] {
+  --color-bg-dark: #161619;
+  --color-bg-panel: #222239;
+  --color-bg-sidebar: #161619;
+  --color-border: #2d3050;
+  --color-border-muted: #222327;
+  --color-text: #ffffff;
+  --color-text-muted: #B8BCC8;
+  --color-accent-green: #4CAF50;
+  --color-accent-red: #f34a38;
+  --color-progress-bar: #FF5315;
+
+  --border-width: 1px;
+  --border-style: solid;
+  --border-radius: 6px;
+
+  --font-main: "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-size-base: 14px;
+  --font-size-sm: 12px;
+  --font-size-lg: 18px;
+
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 14px;
+  --spacing-lg: 20px;
+
+  --ambient-overlay: transparent;
+  --ambient-glow: none;
+
+  --avatar-room: 36px;
+  --avatar-workspace: 40px;
+  --avatar-sidebar: 28px;
+  --avatar-bar: 24px;
+  --avatar-detail: 72px;
+  --avatar-list: 32px;
+  --avatar-mini: 20px;
+
+  --seat-padding: 8px;
+  --seat-gap: 4px;
+  --seat-name-size: 12px;
+
+  --logo-height: 120px;
+  --topbar-height: 48px;
+
+  --teams-brand: #FF5315;
+  --teams-brand-hover: #FF9B76;
+  --teams-hover: rgba(255, 83, 21, 0.06);
+  --teams-selected: #2d2040;
+  --teams-compose-bg: #222327;
+  --teams-surface-raised: #222239;
+
+  --scrollbar-thumb: rgba(255, 83, 21, 0.25);
+  --scrollbar-thumb-hover: rgba(255, 83, 21, 0.45);
+  --scrollbar-track: transparent;
+}
+
+/* Neutralize day/night ambient overlays for Teams */
+html[data-theme="teams"][data-time="morning"],
+html[data-theme="teams"][data-time="afternoon"],
+html[data-theme="teams"][data-time="evening"],
+html[data-theme="teams"][data-time="night"] {
+  --ambient-overlay: transparent;
+  --ambient-glow: none;
+  --color-bg-dark: #161619;
+  --color-bg-panel: #222239;
+  --color-bg-sidebar: #161619;
+  --color-border: #2d3050;
+  --color-border-muted: #222327;
+}
+
+/* Solid flat background */
+html[data-theme="teams"] .layout {
+  background: #161619;
+}
+
+html[data-theme="teams"] .layout::after {
+  display: none;
+}
+
+/* Smooth image rendering */
+html[data-theme="teams"] img {
+  image-rendering: auto;
+}
+
+/* ── Top Bar ── */
+html[data-theme="teams"] .top-bar {
+  background: #222239;
+  border-bottom: 1px solid #2d3050;
+  padding: 6px 16px;
+  min-height: 48px;
+}
+
+html[data-theme="teams"] .top-bar__title {
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+html[data-theme="teams"] .top-bar::after {
+  display: none;
+}
+
+html[data-theme="teams"] .topbar-btn {
+  border: none;
+  border-radius: 4px;
+  color: #B8BCC8;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+html[data-theme="teams"] .topbar-btn:hover {
+  background: var(--teams-hover);
+  color: #fff;
+}
+
+/* ── Model Bar (tabs) ── */
+html[data-theme="teams"] .model-bar {
+  background: #222239;
+  border-bottom: 1px solid #2d3050;
+  box-shadow: none;
+}
+
+html[data-theme="teams"] .model-bar__menu-item {
+  border-right: none;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #B8BCC8;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+html[data-theme="teams"] .model-bar__menu-item:hover {
+  background: transparent;
+  color: #fff;
+}
+
+html[data-theme="teams"] .model-bar__menu-item--open {
+  background: transparent;
+  color: #fff;
+  border-bottom-color: var(--teams-brand);
+}
+
+html[data-theme="teams"] .model-bar__dropdown {
+  background: #222239;
+  border: 1px solid #2d3050;
+  border-radius: 6px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+
+/* ── Bottom Bar ── */
+html[data-theme="teams"] .bottom-bar {
+  background: #222239;
+  border-top: 1px solid #2d3050;
+  padding: 4px 16px;
+}
+
+html[data-theme="teams"] .bottom-bar__avatar {
+  border: none;
+  background: transparent;
+  border-radius: 50%;
+}
+
+html[data-theme="teams"] .sprint-journey__label {
+  letter-spacing: 0;
+  font-size: 12px;
+}
+
+/* ── Sidebar ── */
+html[data-theme="teams"] .sidebar {
+  background: #161619;
+  border-right: 1px solid #222327;
+  width: 220px;
+  min-width: 220px;
+  overflow: hidden;
+}
+
+html[data-theme="teams"] .sidebar__groups {
+  padding-bottom: 52px;
+}
+
+html[data-theme="teams"] .sidebar__header {
+  border-bottom: 1px solid #222327;
+  padding: 12px 14px 10px;
+}
+
+html[data-theme="teams"] .sidebar__title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: #B8BCC8;
+  text-transform: none;
+}
+
+html[data-theme="teams"] .sidebar__total {
+  background: #222327;
+  border: none;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 11px;
+  padding: 1px 8px;
+  color: #B8BCC8;
+}
+
+html[data-theme="teams"] .sidebar__search-wrap {
+  border-bottom: none;
+  padding: 8px 12px;
+}
+
+/* ── Quick Filter Chips (Teams style) ── */
+.sidebar__quick-filters {
+  display: none;
+}
+
+html[data-theme="teams"] .sidebar__quick-filters {
+  display: flex;
+  gap: 6px;
+  padding: 6px 12px 10px;
+  border-bottom: 1px solid #222327;
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+html[data-theme="teams"] .sidebar__quick-filters::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-theme="teams"] .sidebar__filter-chip {
+  flex-shrink: 0;
+  padding: 4px 12px;
+  border-radius: 16px;
+  border: 1px solid #2d3050;
+  background: transparent;
+  color: #c8c8c8;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+  white-space: nowrap;
+}
+
+html[data-theme="teams"] .sidebar__filter-chip:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: #666;
+}
+
+html[data-theme="teams"] .sidebar__filter-chip--active {
+  background: #FF5315;
+  border-color: #FF5315;
+  color: #fff;
+}
+
+html[data-theme="teams"] .sidebar__filter-chip--active:hover {
+  background: #ff6b35;
+  border-color: #ff6b35;
+}
+
+html[data-theme="teams"] .sidebar__search {
+  background: #222327;
+  border: 1px solid #2d3050;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 6px 28px 6px 10px;
+  color: #fff;
+}
+
+html[data-theme="teams"] .sidebar__search:focus {
+  border-color: var(--teams-brand);
+}
+
+html[data-theme="teams"] .sidebar__search::placeholder {
+  color: #8A8C98;
+}
+
+html[data-theme="teams"] .sidebar__group-header {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: #B8BCC8;
+  padding: 10px 14px 4px;
+}
+
+html[data-theme="teams"] .sidebar__agent {
+  border-radius: 4px;
+  margin: 1px 6px;
+  padding: 6px 8px;
+  border: none;
+}
+
+html[data-theme="teams"] .sidebar__agent:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+html[data-theme="teams"] .sidebar__agent--active {
+  background: var(--teams-selected);
+}
+
+html[data-theme="teams"] .sidebar__agent-name {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[data-theme="teams"] .sidebar__agent-status {
+  font-size: 11px;
+}
+
+html[data-theme="teams"] .sidebar__toggle {
+  border: none;
+  border-radius: 4px;
+}
+
+html[data-theme="teams"] .sidebar__toggle:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="teams"] .sidebar--collapsed {
+  width: 0;
+  min-width: 0;
+  border-right: none;
+  overflow: visible;
+}
+
+html[data-theme="teams"] .sidebar--collapsed .sidebar__header,
+html[data-theme="teams"] .sidebar--collapsed .sidebar__search-wrap,
+html[data-theme="teams"] .sidebar--collapsed .sidebar__quick-filters,
+html[data-theme="teams"] .sidebar--collapsed .sidebar__groups {
+  display: none;
+}
+
+html[data-theme="teams"] .sidebar--collapsed .sidebar__toggle {
+  position: fixed;
+  left: 10px;
+  top: 148px;
+  right: auto;
+  z-index: 1000;
+  background: #222239;
+  border: 1px solid #2d3050;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  transform: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: #B8BCC8;
+}
+
+html[data-theme="teams"] .sidebar--collapsed .sidebar__toggle:hover {
+  background: #2d3050;
+  color: #fff;
+  border-color: var(--teams-brand);
+}
+
+/* ── Rooms ── */
+html[data-theme="teams"] .room {
+  background: #222239;
+  border: 1px solid #2d3050;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  padding: 14px;
+}
+
+html[data-theme="teams"] .room::before,
+html[data-theme="teams"] .room::after {
+  display: none;
+}
+
+html[data-theme="teams"] .room__title {
+  font-size: 14px;
+  font-weight: 600;
+  border-bottom: 1px solid #2d3050;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[data-theme="teams"] .room--kitchen {
+  border-color: #2d3050;
+}
+
+html[data-theme="teams"] .room--office {
+  border-color: #2d3050;
+}
+
+html[data-theme="teams"] .room--active-workflow {
+  border-color: var(--teams-brand);
+  box-shadow: 0 2px 12px rgba(255, 83, 21, 0.15);
+}
+
+html[data-theme="teams"] .room__workflow-banner {
+  background: rgba(255, 83, 21, 0.1);
+  border-bottom: 1px solid var(--teams-brand);
+  border-radius: 4px 4px 0 0;
+  animation: none;
+}
+
+html[data-theme="teams"] .room__workflow-label {
+  color: var(--teams-brand-hover);
+}
+
+html[data-theme="teams"] .room__workflow-end {
+  border-color: var(--teams-brand);
+  color: var(--teams-brand-hover);
+  border-radius: 4px;
+}
+
+html[data-theme="teams"] .room__workflow-end:hover {
+  background: rgba(255, 83, 21, 0.2);
+}
+
+/* Room furniture — toned down */
+html[data-theme="teams"] .room__furniture {
+  opacity: 0.5;
+}
+
+html[data-theme="teams"] .room__furniture--kitchen {
+  background: #222327;
+  border: 1px solid #2d3050;
+  border-radius: 4px;
+}
+
+html[data-theme="teams"] .room__monitor::after,
+html[data-theme="teams"] .room__server::before,
+html[data-theme="teams"] .room__server::after,
+html[data-theme="teams"] .room__coffee-machine::after {
+  animation: none;
+}
+
+/* ── Seat grids ── */
+html[data-theme="teams"] .kitchen-grid {
+  background: #1c1c2e;
+  border: 1px solid #2d3050;
+  border-radius: 6px;
+}
+
+html[data-theme="teams"] .kitchen-grid__seat,
+html[data-theme="teams"] .office-grid__seat,
+html[data-theme="teams"] .conference-grid__seat {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 8px;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+html[data-theme="teams"] .kitchen-grid__seat:hover,
+html[data-theme="teams"] .office-grid__seat:hover,
+html[data-theme="teams"] .conference-grid__seat:hover {
+  background: var(--teams-hover);
+  border-color: #2d3050;
+}
+
+html[data-theme="teams"] .kitchen-grid__seat--selected,
+html[data-theme="teams"] .office-grid__seat--selected,
+html[data-theme="teams"] .conference-grid__seat--selected {
+  background: rgba(255, 83, 21, 0.12);
+  border-color: var(--teams-brand);
+}
+
+html[data-theme="teams"] .kitchen-grid__name,
+html[data-theme="teams"] .office-grid__name,
+html[data-theme="teams"] .conference-grid__name {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[data-theme="teams"] .kitchen-grid__stat,
+html[data-theme="teams"] .office-grid__stat {
+  font-family: inherit;
+  border: none;
+  background: var(--teams-brand);
+  color: #fff;
+  border-radius: 8px;
+  font-size: 9px;
+  padding: 1px 5px;
+}
+
+html[data-theme="teams"] .office-grid {
+  background: #1c1c2e;
+  border: 1px solid #2d3050;
+  border-radius: 6px;
+}
+
+html[data-theme="teams"] .conference-grid {
+  background: transparent;
+}
+
+/* ── Workspace ── */
+html[data-theme="teams"] .workspace-cell {
+  background: #222239;
+  border: 1px solid #2d3050;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+
+html[data-theme="teams"] .workspace-cell:hover {
+  border-color: var(--teams-brand);
+  box-shadow: 0 2px 8px rgba(255, 83, 21, 0.12);
+}
+
+html[data-theme="teams"] .main-content__view {
+  background: #161619;
+}
+
+/* ── Chat Drawer ── */
+html[data-theme="teams"] .chat-drawer {
+  background: #161619;
+  border-left: 1px solid #2d3050;
+  border-radius: 0;
+  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.25);
+}
+
+html[data-theme="teams"] .chat-drawer__header {
+  border-bottom: 1px solid #2d3050;
+  border-left: 3px solid var(--teams-brand);
+  padding: 14px 16px;
+}
+
+html[data-theme="teams"] .chat-drawer__agent-name {
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[data-theme="teams"] .chat-drawer__module,
+html[data-theme="teams"] .chat-drawer__status-dot {
+  font-family: inherit;
+  letter-spacing: 0;
+}
+
+html[data-theme="teams"] .chat-drawer__stop,
+html[data-theme="teams"] .chat-drawer__close {
+  border: 1px solid #2d3050;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+
+html[data-theme="teams"] .chat-drawer__stop:hover {
+  background: rgba(243, 74, 56, 0.12);
+  border-color: #f34a38;
+}
+
+html[data-theme="teams"] .chat-drawer__close:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme="teams"] .chat-drawer__body {
+  padding: 16px;
+  gap: 16px;
+}
+
+html[data-theme="teams"] .chat-drawer__empty {
+  font-family: inherit;
+  font-size: 13px;
+  color: #8A8C98;
+}
+
+html[data-theme="teams"] .chat-drawer__msg-label {
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 600;
+}
+
+html[data-theme="teams"] .chat-drawer__msg--user .chat-drawer__msg-label {
+  color: var(--teams-brand-hover);
+}
+
+html[data-theme="teams"] .chat-drawer__user-text {
+  background: var(--teams-brand);
+  border: none;
+  border-radius: 8px 8px 2px 8px;
+  font-family: inherit;
+  font-size: 13px;
+  color: #fff;
+  padding: 10px 14px;
+}
+
+html[data-theme="teams"] .chat-drawer__agent-text {
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #e0e0e0;
+}
+
+html[data-theme="teams"] .chat-drawer__thinking {
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--teams-brand-hover);
+}
+
+/* Chat input area */
+html[data-theme="teams"] .chat-drawer__input-row {
+  border-top: 1px solid #2d3050;
+  background: #222239;
+  padding: 10px 14px;
+}
+
+html[data-theme="teams"] .chat-drawer__input {
+  background: #222327;
+  border: 1px solid #2d3050;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 13px;
+  color: #fff;
+  padding: 10px 12px;
+}
+
+html[data-theme="teams"] .chat-drawer__input:focus {
+  border-color: var(--teams-brand);
+  box-shadow: 0 0 0 1px var(--teams-brand);
+}
+
+html[data-theme="teams"] .chat-drawer__input::placeholder {
+  color: #8A8C98;
+}
+
+html[data-theme="teams"] .chat-drawer__send {
+  background: var(--teams-brand);
+  border: none;
+  border-radius: 4px;
+  color: #fff;
+  font-family: inherit;
+}
+
+html[data-theme="teams"] .chat-drawer__send:hover {
+  background: var(--teams-brand-hover);
+}
+
+html[data-theme="teams"] .chat-drawer__send:disabled {
+  background: #2d3050;
+  color: #8A8C98;
+}
+
+/* ── Pixel Avatar → circular Teams style ── */
+html[data-theme="teams"] .pixel-avatar {
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+html[data-theme="teams"] .pixel-avatar svg {
+  border-radius: 50%;
+}
+
+html[data-theme="teams"] .pixel-avatar--idle {
+  animation: none;
+}
+
+html[data-theme="teams"] .pixel-avatar--typing {
+  animation: none;
+}
+
+html[data-theme="teams"] .pixel-avatar--sipping {
+  animation: none;
+}
+
+html[data-theme="teams"] .pixel-avatar--thinking {
+  animation: none;
+  filter: none;
+}
+
+/* ── Speech overlay / bubbles ── */
+html[data-theme="teams"] .speech-overlay {
+  background: #222239;
+  border: 1px solid #2d3050;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+/* ── Scrollbars ── */
+html[data-theme="teams"] ::-webkit-scrollbar {
+  width: 6px;
+}
+
+html[data-theme="teams"] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html[data-theme="teams"] ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+}
+
+html[data-theme="teams"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* ── Disable pixel/retro decorations ── */
+html[data-theme="teams"] .room__monitor,
+html[data-theme="teams"] .room__server,
+html[data-theme="teams"] .room__coffee-machine {
+  opacity: 0.4;
+}
+
+html[data-theme="teams"] .room__monitor::after,
+html[data-theme="teams"] .room__led,
+html[data-theme="teams"] .room__led::before,
+html[data-theme="teams"] .room__led::after {
+  animation: none !important;
+}
+
+/* ── Theme Picker card styling ── */
+html[data-theme="teams"] .theme-picker__popover {
+  background: #222239;
+  border: 1px solid #2d3050;
+  border-radius: 8px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+
+html[data-theme="teams"] .theme-picker__card {
+  border-radius: 6px;
+}
+
+html[data-theme="teams"] .theme-picker__card:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+html[data-theme="teams"] .theme-picker__card--active {
+  border-color: var(--teams-brand);
+  background: rgba(255, 83, 21, 0.1);
+}
+
+/* ── Misc panels & menus ── */
+html[data-theme="teams"] .command-popup {
+  background: #222239;
+  border: 1px solid #2d3050;
+  border-radius: 8px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+
+html[data-theme="teams"] .agent-detail {
+  background: #222239;
+  border: 1px solid #2d3050;
+  border-radius: 8px;
+}
+
+html[data-theme="teams"] .memory-vault {
+  background: #222239;
+  border: 1px solid #2d3050;
+  border-radius: 8px;
+}
+
+html[data-theme="teams"] .quest-log {
+  background: #222239;
+  border: 1px solid #2d3050;
+  border-radius: 8px;
+}
+
+/* ═══════════════════════════════════════════════
+   Teams Activity FAB Button
+   ═══════════════════════════════════════════════ */
+
+.quest-log-toggle--teams {
+  width: 48px;
+  height: 48px;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  border: none !important;
+  background: linear-gradient(135deg, #FF5315 0%, #ff6b35 100%) !important;
+  color: #fff !important;
+  box-shadow: 0 4px 16px rgba(255, 83, 21, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3) !important;
+  font-size: 20px !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 200;
+  transition: transform 0.2s, box-shadow 0.2s;
+  overflow: visible;
+}
+
+.quest-log-toggle--teams:hover {
+  transform: scale(1.08);
+  box-shadow: 0 6px 24px rgba(255, 83, 21, 0.55), 0 3px 10px rgba(0, 0, 0, 0.4) !important;
+  background: linear-gradient(135deg, #ff7a45 0%, #ff8f5c 100%) !important;
+}
+
+.quest-log-toggle--teams.quest-log-toggle--active {
+  background: linear-gradient(135deg, #ff6b35 0%, #FF5315 100%) !important;
+  transform: scale(1.08) rotate(15deg);
+  box-shadow: 0 6px 24px rgba(255, 107, 53, 0.5), 0 3px 10px rgba(0, 0, 0, 0.4) !important;
+}
+
+.quest-fab__icon {
+  font-size: 20px;
+  z-index: 2;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+}
+
+.quest-fab__badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: #e74c3c;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: "Segoe UI", sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  z-index: 3;
+  animation: badge-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes badge-pop {
+  0% { transform: scale(0); }
+  100% { transform: scale(1); }
+}
+
+.quest-fab__ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 83, 21, 0.5);
+  animation: fab-ring-pulse 2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.quest-log-toggle--teams.quest-log-toggle--active .quest-fab__ring {
+  display: none;
+}
+
+@keyframes fab-ring-pulse {
+  0%, 100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   Teams Activity Center Panel
+   ═══════════════════════════════════════════════ */
+
+.activity-center {
+  position: fixed;
+  bottom: 84px;
+  right: 24px;
+  width: 380px;
+  max-height: 70vh;
+  background: #222239;
+  border: 1px solid #2d3050;
+  border-radius: 12px;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  animation: activity-slide-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  overflow: hidden;
+}
+
+@keyframes activity-slide-in {
+  0% {
+    transform: translateY(16px) scale(0.96);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.activity-center__header {
+  flex-shrink: 0;
+  background: #222239;
+  border-bottom: 1px solid #2d3050;
+}
+
+.activity-center__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px 8px;
+}
+
+.activity-center__title {
+  font-family: "Segoe UI", -apple-system, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.activity-center__close {
+  background: none;
+  border: none;
+  color: #8a8a8a;
+  font-size: 14px;
+  cursor: pointer;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s, color 0.12s;
+}
+
+.activity-center__close:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.activity-center__tabs {
+  display: flex;
+  gap: 0;
+  padding: 0 18px;
+}
+
+.activity-center__tab {
+  flex: 1;
+  padding: 8px 0;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: #8a8a8a;
+  font-family: "Segoe UI", sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.12s, border-color 0.12s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.activity-center__tab:hover {
+  color: #c8c8c8;
+}
+
+.activity-center__tab--active {
+  color: #fff;
+  border-bottom-color: #FF5315;
+}
+
+.activity-center__tab-count {
+  background: #2d3050;
+  color: #B8BCC8;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  min-width: 18px;
+  text-align: center;
+}
+
+.activity-center__tab--active .activity-center__tab-count {
+  background: rgba(255, 83, 21, 0.3);
+  color: #FF9B76;
+}
+
+/* Metrics Row */
+.activity-center__metrics {
+  display: flex;
+  gap: 0;
+  padding: 12px 18px;
+  border-bottom: 1px solid #2d3050;
+  flex-shrink: 0;
+}
+
+.activity-center__metric {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.activity-center__metric-value {
+  font-family: "Segoe UI", sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.activity-center__metric-value--active {
+  color: #6bb700;
+}
+
+.activity-center__metric-label {
+  font-size: 10px;
+  color: #6a6a6a;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Activity List */
+.activity-center__list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.activity-center__empty {
+  padding: 32px 16px;
+  text-align: center;
+  color: #6a6a6a;
+  font-size: 13px;
+  font-family: "Segoe UI", sans-serif;
+}
+
+/* Activity Card */
+.activity-card {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  position: relative;
+  transition: background 0.12s;
+  overflow: hidden;
+  cursor: default;
+}
+
+.activity-card:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.activity-card__avatar {
+  flex-shrink: 0;
+  position: relative;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.activity-card__dot {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  font-size: 10px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #222239;
+  border: 2px solid #222239;
+}
+
+.activity-card__dot--active {
+  color: #6bb700;
+}
+
+.activity-card__dot--complete {
+  color: #FF5315;
+}
+
+.activity-card__dot--idle {
+  color: #4a4a4a;
+}
+
+.activity-card__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.activity-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.activity-card__name {
+  font-family: "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e8e8e8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-card__time {
+  font-size: 11px;
+  color: #6a6a6a;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.activity-card__preview {
+  font-size: 12px;
+  color: #8a8a8a;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.activity-card__footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 10px;
+  color: #555;
+}
+
+.activity-card__msgs {
+  color: #6a6a6a;
+}
+
+.activity-card__tokens {
+  color: #555;
+}
+
+/* Live bar on active cards */
+.activity-card__live-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: linear-gradient(180deg, #6bb700, #4a9e00);
+  border-radius: 0 2px 2px 0;
+  animation: live-bar-glow 1.5s ease-in-out infinite;
+}
+
+@keyframes live-bar-glow {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.activity-card--active {
+  background: rgba(107, 183, 0, 0.04);
+}
+
+.activity-card--active:hover {
+  background: rgba(107, 183, 0, 0.08);
+}
+
+/* Activity Center scrollbar */
+.activity-center__list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.activity-center__list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.activity-center__list::-webkit-scrollbar-thumb {
+  background: #2d3050;
+  border-radius: 2px;
+}
+
+.activity-center__list::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
+html[data-theme="teams"] .agent-context-menu {
+  background: #222239;
+  border: 1px solid #2d3050;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+html[data-theme="teams"] .event-toast {
+  background: #222239;
+  border: 1px solid #2d3050;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+/* ── Resize handle ── */
+html[data-theme="teams"] .chat-drawer__resize-handle::after {
+  background: #2d3050;
+  border-radius: 2px;
+}
+
+/* ── Markdown in chat ── */
+html[data-theme="teams"] .chat-drawer__agent-text code {
+  background: #222327;
+  border-radius: 3px;
+  font-size: 0.9em;
+}
+
+html[data-theme="teams"] .chat-drawer__agent-text pre {
+  background: #1a1a1a;
+  border: 1px solid #2d3050;
+  border-radius: 6px;
+}
+
+/* ── Teams Layout: chat-centric main content ── */
+.main-content__view--teams {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+}
+
+html[data-theme="teams"] .main-content__view-header {
+  display: none;
+}
+
+.main-content__view--teams .chat-drawer {
+  position: static;
+  width: 100% !important;
+  max-width: 100%;
+  height: 100%;
+  flex: 1;
+  border-left: none;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}
+
+.main-content__view--teams .chat-drawer__resize-handle {
+  display: none;
+}
+
+.main-content__view--teams .chat-drawer__header {
+  border-left-width: 0;
+  padding: 14px 24px;
+  border-bottom: 1px solid #2d3050;
+  background: #222239;
+}
+
+.main-content__view--teams .chat-drawer__body {
+  padding: 20px 24px;
+}
+
+.main-content__view--teams .chat-drawer__footer {
+  padding: 12px 24px 16px;
+  border-top: 1px solid #2d3050;
+  background: #222239;
+}
+
+.main-content__view--teams .chat-drawer__close {
+  display: none;
+}
+
+html[data-theme="teams"] .speech-overlay {
+  display: none;
+}
+
+/* ── Create Room Modal ── */
+.create-room-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.create-room-modal {
+  background: #222239;
+  border: 1px solid #2d3050;
+  border-radius: 10px;
+  width: 420px;
+  max-width: 90vw;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  animation: create-room-in 0.2s ease;
+}
+
+@keyframes create-room-in {
+  from { opacity: 0; transform: scale(0.95) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.create-room-modal__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid #2d3050;
+}
+
+.create-room-modal__title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.create-room-modal__close {
+  background: none;
+  border: none;
+  color: #adadad;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.create-room-modal__close:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.create-room-modal__body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.create-room-modal__label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #adadad;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.create-room-modal__input {
+  width: 100%;
+  background: #222327;
+  border: 1px solid #2d3050;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: #fff;
+  font-family: inherit;
+  margin-bottom: 16px;
+  box-sizing: border-box;
+}
+
+.create-room-modal__input:focus {
+  outline: none;
+  border-color: #FF5315;
+}
+
+.create-room-modal__input::placeholder {
+  color: #6a6a6a;
+}
+
+.create-room-modal__agents-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.create-room-modal__bulk-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.create-room-modal__bulk-btn {
+  background: none;
+  border: none;
+  color: #FF5315;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-family: inherit;
+}
+
+.create-room-modal__bulk-btn:hover {
+  background: rgba(255, 83, 21, 0.12);
+}
+
+.create-room-modal__agents-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.create-room-modal__agent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  width: 100%;
+  transition: background 0.1s;
+}
+
+.create-room-modal__agent:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.create-room-modal__agent--selected {
+  background: rgba(255, 83, 21, 0.12);
+}
+
+.create-room-modal__checkbox {
+  font-size: 16px;
+  color: #FF5315;
+  flex-shrink: 0;
+  width: 20px;
+  text-align: center;
+}
+
+.create-room-modal__agent-avatar {
+  flex-shrink: 0;
+}
+
+.create-room-modal__agent-name {
+  flex: 1;
+}
+
+.create-room-modal__agent-module {
+  font-size: 10px;
+  color: #6a6a6a;
+  text-transform: uppercase;
+}
+
+.create-room-modal__error {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #c4314b;
+  padding: 6px 10px;
+  background: rgba(196, 49, 75, 0.1);
+  border-radius: 4px;
+}
+
+.create-room-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px;
+  border-top: 1px solid #2d3050;
+}
+
+.create-room-modal__cancel {
+  background: transparent;
+  border: 1px solid #2d3050;
+  color: #B8BCC8;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.create-room-modal__cancel:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+}
+
+.create-room-modal__submit {
+  background: #FF5315;
+  border: none;
+  color: #fff;
+  padding: 8px 20px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.create-room-modal__submit:hover {
+  background: #FF9B76;
+}
+
+.create-room-modal__submit:disabled {
+  background: #2d3050;
+  color: #8A8C98;
+  cursor: not-allowed;
+}
+
+/* ── Sidebar Rooms Section ── */
+.sidebar-group__header--rooms {
+  cursor: default;
+}
+
+.sidebar-group__label--rooms {
+  color: #FF5315 !important;
+}
+
+.sidebar-room {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 1px 6px;
+  border-radius: 4px;
+}
+
+.sidebar-room--selected {
+  background: #3d1f10;
+}
+
+.sidebar-room__btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  padding: 6px 8px;
+  background: none;
+  border: none;
+  color: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  border-radius: 4px;
+  min-width: 0;
+}
+
+.sidebar-room__btn:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.sidebar-room__icon {
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.sidebar-room__info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sidebar-room__name {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-room__count {
+  font-size: 10px;
+  color: #6a6a6a;
+}
+
+.sidebar-room__agents-preview {
+  font-size: 10px;
+  color: #8a8a8a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 140px;
+}
+
+.sidebar-room__delete {
+  background: none;
+  border: none;
+  color: #6a6a6a;
+  cursor: pointer;
+  font-size: 10px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  flex-shrink: 0;
+}
+
+.sidebar-room:hover .sidebar-room__delete {
+  opacity: 1;
+}
+
+.sidebar-room__delete:hover {
+  background: rgba(196, 49, 75, 0.15);
+  color: #c4314b;
+}
+
+/* ── Create Room Button ── */
+.sidebar__create-room {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  background: #161619;
+  border: 1px dashed #2d3050;
+  border-radius: 6px;
+  color: #8A8C98;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+  position: fixed;
+  bottom: 48px;
+  left: 10px;
+  width: 200px;
+  z-index: 100;
+}
+
+.sidebar__create-room:hover {
+  background: rgba(255, 83, 21, 0.08);
+  border-color: #FF5315;
+  color: #FF5315;
+}
+
+/* ── Teams Room Group Chat ── */
+.teams-room-chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+  width: 100%;
+}
+
+.teams-room-chat__header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 14px 24px;
+  border-bottom: 1px solid #2d3050;
+  background: #222239;
+  flex-shrink: 0;
+}
+
+.teams-room-chat__name {
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.teams-room-chat__meta {
+  font-size: 12px;
+  color: #6a6a6a;
+}
+
+.teams-room-chat__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.teams-room-chat__agent-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.teams-room-chat__footer {
+  padding: 12px 24px 16px;
+  border-top: 1px solid #2d3050;
+  background: #222239;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.teams-room-chat__footer .chat-drawer__input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* @mention autocomplete popup */
+.mention-autocomplete {
+  position: absolute;
+  bottom: 100%;
+  left: 24px;
+  right: 24px;
+  max-height: 220px;
+  overflow-y: auto;
+  background: #222239;
+  border: 1px solid #2d3050;
+  border-radius: 8px;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.4);
+  z-index: 50;
+  padding: 4px 0;
+  margin-bottom: 6px;
+}
+
+.mention-autocomplete__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 14px;
+  border: none;
+  background: transparent;
+  color: #e0e0e0;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s;
+}
+
+.mention-autocomplete__item:hover,
+.mention-autocomplete__item--active {
+  background: rgba(255, 83, 21, 0.15);
+}
+
+.mention-autocomplete__name {
+  font-weight: 600;
+  color: #fff;
+}
+
+.mention-autocomplete__role {
+  font-size: 11px;
+  color: #8A8C98;
+  margin-left: auto;
+}
+
+/* Targeted message styling */
+.chat-drawer__msg--targeted .chat-drawer__msg-label {
+  color: #FF9B76;
+}
+
+.chat-drawer__msg--targeted .chat-drawer__user-text {
+  border-left: 2px solid #FF9B76;
+  padding-left: 10px;
+}
+
+/* Teams empty state */
+.teams-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 12px;
+  color: #8A8C98;
+  user-select: none;
+}
+
+.teams-empty-state__icon {
+  font-size: 48px;
+  opacity: 0.6;
+}
+
+.teams-empty-state__title {
+  font-size: 20px;
+  font-weight: 600;
+  color: #B8BCC8;
+}
+
+.teams-empty-state__subtitle {
+  font-size: 14px;
+  color: #8A8C98;
+}
+
 img,
 canvas {
   image-rendering: pixelated;
@@ -920,7 +2694,8 @@ canvas {
 
 /* Image-based themes need smooth rendering for avatar/logo images */
 html[data-theme="chibi"] img,
-html[data-theme="hybrid"] img {
+html[data-theme="hybrid"] img,
+html[data-theme="teams"] img {
   image-rendering: auto;
 }
 
@@ -2133,6 +3908,7 @@ body {
 
 .sidebar__groups {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
 }
 

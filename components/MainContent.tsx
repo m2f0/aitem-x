@@ -15,6 +15,7 @@ const Scene3D = dynamic(() => import("./scene/Scene3D").then((m) => ({ default: 
 });
 import { CommandPopup } from "./CommandPopup";
 import { ChatDrawer } from "./ChatDrawer";
+import { MessageRenderer } from "./MessageRenderer";
 import { Sidebar } from "./Sidebar";
 import { SpeechBubbleOverlay } from "./SpeechBubbleOverlay";
 import { AgentContextMenu, type StructuredMenuItem } from "./AgentContextMenu";
@@ -23,13 +24,14 @@ import { RoomTransition, type TransitionEvent } from "./RoomTransition";
 import { QuestLog } from "./QuestLog";
 import { useEggTrigger } from "./Layout";
 import { useModelSelection } from "./ModelBar";
+import { useTheme } from "./ThemeProvider";
 import { useDashboardContext } from "./AgentsProvider";
 import { useFilterContext } from "./FilterContext";
 import { playSound } from "@/lib/sound";
 import { recordInteraction, recordCoLocation } from "@/lib/synergy";
 import { parseMultiAgentResponse } from "@/lib/parseMultiAgentResponse";
-import type { Location } from "@/lib/types";
-import type { ConversationMessage } from "@/lib/memory/types";
+import type { Location, ChatRoom } from "@/lib/types";
+import type { ConversationMessage, RoomMessage } from "@/lib/memory/types";
 
 const ROOM_LABELS: Record<Location, string> = {
   conference: "Conference",
@@ -156,6 +158,14 @@ export function MainContent() {
   const workspaceAgents = filteredAgents.filter((a) => a.location === "workspace");
   const triggerEgg = useEggTrigger();
   const { modelId } = useModelSelection();
+  const { theme } = useTheme();
+  const isTeamsLayout = theme === "teams";
+
+  const [rooms, setRooms] = useState<ChatRoom[]>([]);
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const [roomConversations, setRoomConversations] = useState<Map<string, RoomMessage[]>>(new Map());
+  const roomConversationsRef = useRef<Map<string, RoomMessage[]>>(new Map());
+  const dirtyRoomsRef = useRef<Set<string>>(new Set());
 
   const [viewMode, setViewMode] = useState<"2d" | "3d">(() => {
     if (typeof window === "undefined") return "2d";
@@ -176,6 +186,10 @@ export function MainContent() {
   const agentStatsRef = useRef<Map<string, AgentStats>>(new Map());
   const abortControllers = useRef<Map<string, AbortController>>(new Map());
   const containerRef = useRef<HTMLDivElement>(null);
+  const roomChatBodyRef = useRef<HTMLDivElement>(null);
+  const roomTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [mentionIdx, setMentionIdx] = useState(0);
   const loadedRef = useRef(false);
   const openBubbleIds = useRef<Set<string>>(new Set());
   const pendingRecoverRef = useRef<RecoverData | null>(null);
@@ -260,12 +274,66 @@ export function MainContent() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "init-project", projectName: "AITeam" }),
     }).catch(() => {});
+
+    fetch("/api/rooms")
+      .then((r) => r.json())
+      .then((data) => { if (data.rooms) setRooms(data.rooms); })
+      .catch(() => {});
+
+    fetch("/api/memory?action=room-conversations")
+      .then((r) => r.json())
+      .then((data) => {
+        if (!data.roomConversations) return;
+        const entries = Object.entries(data.roomConversations) as [string, RoomMessage[]][];
+        for (const [roomId, msgs] of entries) {
+          if (msgs.length > 0) {
+            roomConversationsRef.current.set(roomId, msgs);
+          }
+        }
+        if (entries.length > 0) {
+          setRoomConversations(new Map(roomConversationsRef.current));
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const handleCreateRoom = useCallback((room: ChatRoom) => {
+    setRooms((prev) => [...prev, room]);
+  }, []);
+
+  const handleDeleteRoom = useCallback((roomId: string) => {
+    fetch("/api/rooms", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: roomId }),
+    }).catch(() => {});
+    setRooms((prev) => prev.filter((r) => r.id !== roomId));
+    if (activeRoomId === roomId) setActiveRoomId(null);
+  }, [activeRoomId]);
+
+  const handleSelectRoom = useCallback((room: ChatRoom) => {
+    setActiveRoomId(room.id);
+    setDrawerAgentId(null);
+  }, []);
+
+  const activeRoom = activeRoomId ? rooms.find((r) => r.id === activeRoomId) ?? null : null;
+  const activeRoomAgents = activeRoom ? agents.filter((a) => activeRoom.agentIds.includes(a.id)) : [];
+
+  // Auto-scroll room chat to bottom on new messages / streaming / room change
+  useEffect(() => {
+    const el = roomChatBodyRef.current;
+    if (!el) return;
+    requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+  }, [activeRoomId, roomConversations, thinkingIds, streamingIds]);
 
   useEffect(() => {
     const interval = setInterval(() => {
       const dirty = dirtyAgentsRef.current;
-      if (dirty.size === 0) return;
+      const dirtyRooms = dirtyRoomsRef.current;
+      if (dirty.size === 0 && dirtyRooms.size === 0) return;
+
       const convs = conversationsRef.current;
       const payload: Record<string, ConversationMessage[]> = {};
       for (const id of dirty) {
@@ -273,11 +341,22 @@ export function MainContent() {
         if (msgs && msgs.length > 0) payload[id] = msgs;
       }
       dirty.clear();
-      if (Object.keys(payload).length === 0) return;
+
+      let roomPayload: Record<string, RoomMessage[]> | undefined;
+      if (dirtyRooms.size > 0) {
+        roomPayload = {};
+        for (const roomId of dirtyRooms) {
+          const msgs = roomConversationsRef.current.get(roomId);
+          if (msgs && msgs.length > 0) roomPayload[roomId] = msgs;
+        }
+        dirtyRooms.clear();
+      }
+
+      if (Object.keys(payload).length === 0 && !roomPayload) return;
       fetch("/api/memory", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "save-conversations", conversations: payload, modelId: modelId || undefined }),
+        body: JSON.stringify({ action: "save-conversations", conversations: payload, roomConversations: roomPayload, modelId: modelId || undefined }),
       }).catch(() => {});
     }, 30_000);
     return () => clearInterval(interval);
@@ -289,18 +368,27 @@ export function MainContent() {
   useEffect(() => {
     const handleBeforeUnload = () => {
       const dirty = dirtyAgentsRef.current;
-      if (dirty.size === 0) return;
+      const dirtyRooms = dirtyRoomsRef.current;
+      if (dirty.size === 0 && dirtyRooms.size === 0) return;
       const convs = conversationsRef.current;
       const payload: Record<string, ConversationMessage[]> = {};
       for (const id of dirty) {
         const msgs = convs.get(id);
         if (msgs && msgs.length > 0) payload[id] = msgs;
       }
-      if (Object.keys(payload).length === 0) return;
+      let roomPayload: Record<string, RoomMessage[]> | undefined;
+      if (dirtyRooms.size > 0) {
+        roomPayload = {};
+        for (const roomId of dirtyRooms) {
+          const msgs = roomConversationsRef.current.get(roomId);
+          if (msgs && msgs.length > 0) roomPayload[roomId] = msgs;
+        }
+      }
+      if (Object.keys(payload).length === 0 && !roomPayload) return;
       navigator.sendBeacon(
         "/api/memory",
         new Blob(
-          [JSON.stringify({ action: "save-conversations", conversations: payload, modelId: modelIdRef.current || undefined })],
+          [JSON.stringify({ action: "save-conversations", conversations: payload, roomConversations: roomPayload, modelId: modelIdRef.current || undefined })],
           { type: "application/json" }
         )
       );
@@ -589,6 +677,38 @@ export function MainContent() {
     setConversations((prev) => new Map(prev).set(agentId, msgs));
   }, []);
 
+  const syncRoomConversation = useCallback((roomId: string, msgs: RoomMessage[]) => {
+    roomConversationsRef.current.set(roomId, msgs);
+    dirtyRoomsRef.current.add(roomId);
+    setRoomConversations((prev) => new Map(prev).set(roomId, msgs));
+  }, []);
+
+  const addRoomUserMsg = useCallback((roomId: string, text: string, targetAgentIds?: string[]) => {
+    const current = [...(roomConversationsRef.current.get(roomId) ?? [])];
+    const msg: RoomMessage = { role: "user", text };
+    if (targetAgentIds && targetAgentIds.length > 0) msg.targetAgentIds = targetAgentIds;
+    current.push(msg);
+    syncRoomConversation(roomId, current);
+  }, [syncRoomConversation]);
+
+  const addOrUpdateRoomAgentMsg = useCallback((roomId: string, agentId: string, text: string) => {
+    const current = [...(roomConversationsRef.current.get(roomId) ?? [])];
+    let idx = -1;
+    for (let i = current.length - 1; i >= 0; i--) {
+      if (current[i].role === "user") break;
+      if (current[i].role === "agent" && current[i].agentId === agentId) {
+        idx = i;
+        break;
+      }
+    }
+    if (idx >= 0) {
+      current[idx] = { ...current[idx], text };
+    } else {
+      current.push({ role: "agent", text, agentId });
+    }
+    syncRoomConversation(roomId, current);
+  }, [syncRoomConversation]);
+
   const setStats = useCallback((agentId: string, stats: AgentStats) => {
     agentStatsRef.current.set(agentId, stats);
     setAgentStats(new Map(agentStatsRef.current));
@@ -608,7 +728,7 @@ export function MainContent() {
   }, []);
 
   const sendToAgent = useCallback(
-    (agentId: string, command: string) => {
+    (agentId: string, command: string, msgMeta?: { targetAgentIds?: string[] }, roomId?: string) => {
       const prevController = abortControllers.current.get(agentId);
       if (prevController) prevController.abort();
 
@@ -616,7 +736,9 @@ export function MainContent() {
       abortControllers.current.set(agentId, controller);
 
       const current = conversationsRef.current.get(agentId) ?? [];
-      const withUser = [...current, { role: "user" as const, text: command }];
+      const userMsg: ConversationMessage = { role: "user", text: command };
+      if (msgMeta?.targetAgentIds) userMsg.targetAgentIds = msgMeta.targetAgentIds;
+      const withUser = [...current, userMsg];
       syncConversations(agentId, withUser);
 
       const prev = agentStatsRef.current.get(agentId) ?? { messages: 0, tokensIn: 0, tokensOut: 0 };
@@ -685,6 +807,7 @@ export function MainContent() {
           } else {
             syncConversations(agentId, [...latest, { role: "agent" as const, text: streamedText }]);
           }
+          if (roomId) addOrUpdateRoomAgentMsg(roomId, agentId, streamedText);
         },
         onDone(data) {
           setThinkingIds((prev) => {
@@ -723,6 +846,7 @@ export function MainContent() {
           } else {
             syncConversations(agentId, [...latest, { role: "agent" as const, text: finalText }]);
           }
+          if (roomId) addOrUpdateRoomAgentMsg(roomId, agentId, finalText);
 
           const displayNameToId = new Map(agents.map((a) => [a.displayName.toLowerCase(), a.id]));
           const segments = parseMultiAgentResponse(finalText, displayNameToId, agentId);
@@ -828,7 +952,7 @@ export function MainContent() {
         abortControllers.current.delete(agentId);
       });
     },
-    [syncConversations, setStats, agents, modelId]
+    [syncConversations, setStats, agents, modelId, addOrUpdateRoomAgentMsg]
   );
 
   const handleSendCommand = useCallback(
@@ -860,6 +984,23 @@ export function MainContent() {
     [sendToAgent]
   );
 
+  const handleRoomMessage = useCallback(
+    (message: string, targetAgentIds?: string[]) => {
+      if (!activeRoom) return;
+      const targets = targetAgentIds && targetAgentIds.length > 0
+        ? targetAgentIds.filter((id) => activeRoom.agentIds.includes(id))
+        : activeRoom.agentIds;
+      const meta = targetAgentIds && targetAgentIds.length > 0
+        ? { targetAgentIds }
+        : undefined;
+      addRoomUserMsg(activeRoom.id, message, targetAgentIds);
+      for (const agentId of targets) {
+        sendToAgent(agentId, message, meta, activeRoom.id);
+      }
+    },
+    [activeRoom, sendToAgent, addRoomUserMsg]
+  );
+
   const selectedAgents = filteredAgents.filter((a) => selectedIds.has(a.id));
   const containerRect = containerRef.current?.getBoundingClientRect();
 
@@ -883,17 +1024,270 @@ export function MainContent() {
       <Sidebar
         agents={agents}
         selectedAgentId={drawerAgentId}
-        onSelectAgent={(agent) => setDrawerAgentId(agent.id)}
+        onSelectAgent={(agent) => { setDrawerAgentId(agent.id); setActiveRoomId(null); }}
         onAgentContextMenu={handleAgentContextMenu}
+        rooms={rooms}
+        selectedRoomId={activeRoomId}
+        onSelectRoom={handleSelectRoom}
+        onCreateRoom={handleCreateRoom}
+        onDeleteRoom={handleDeleteRoom}
       />
-      <div className={`main-content__view${viewFading ? " main-content__view--fading" : ""}`}>
-      <div className="main-content__view-header">
-        <ViewToggle viewMode={viewMode} onToggle={handleViewToggle} />
-      </div>
-      {viewMode === "2d" ? (
+      <div className={`main-content__view${viewFading ? " main-content__view--fading" : ""}${isTeamsLayout ? " main-content__view--teams" : ""}`}>
+      {isTeamsLayout ? (
+        /* Teams layout: chat fills the entire center area */
+        activeRoom ? (
+          <div className="teams-room-chat">
+            <div className="teams-room-chat__header">
+              <span className="teams-room-chat__name">{activeRoom.name}</span>
+              <span className="teams-room-chat__meta">{activeRoomAgents.length} agentes</span>
+            </div>
+            <div className="teams-room-chat__body" ref={roomChatBodyRef}>
+              {(() => {
+                const roomMsgs = roomConversations.get(activeRoom.id) ?? [];
+                const lastUserIdx = roomMsgs.findLastIndex((m) => m.role === "user");
+                const timeline: React.ReactNode[] = [];
+
+                for (let i = 0; i < roomMsgs.length; i++) {
+                  const msg = roomMsgs[i];
+                  if (msg.role === "user") {
+                    const targetNames = msg.targetAgentIds
+                      ? msg.targetAgentIds.map((tid) => activeRoomAgents.find((a) => a.id === tid)?.displayName ?? tid).join(", ")
+                      : null;
+                    timeline.push(
+                      <div key={`user-${i}`} className={`chat-drawer__msg chat-drawer__msg--user${targetNames ? " chat-drawer__msg--targeted" : ""}`}>
+                        <span className="chat-drawer__msg-label">
+                          {targetNames ? `YOU → ${targetNames}` : "YOU"}
+                        </span>
+                        <div className="chat-drawer__user-text">{msg.text}</div>
+                      </div>
+                    );
+                  } else if (msg.role === "agent" && msg.text) {
+                    const agentInfo = activeRoomAgents.find((a) => a.id === msg.agentId);
+                    const isInCurrentRound = i > lastUserIdx;
+                    const isAgentStreaming = isInCurrentRound && streamingIds.has(msg.agentId ?? "");
+                    timeline.push(
+                      <div key={`agent-${msg.agentId}-${i}`} className="chat-drawer__msg chat-drawer__msg--agent">
+                        <span className="chat-drawer__msg-label">{agentInfo?.displayName ?? msg.agentId}</span>
+                        <div className="chat-drawer__agent-text">
+                          <MessageRenderer text={msg.text} />
+                          {isAgentStreaming && <span className="chat-drawer__cursor">▋</span>}
+                        </div>
+                      </div>
+                    );
+                  }
+                }
+
+                for (const agent of activeRoomAgents) {
+                  if (thinkingIds.has(agent.id)) {
+                    timeline.push(
+                      <div key={`thinking-${agent.id}`} className="chat-drawer__msg chat-drawer__msg--thinking">
+                        <span className="chat-drawer__msg-label">{agent.displayName}</span>
+                        <div className="chat-drawer__thinking">Pensando...</div>
+                      </div>
+                    );
+                  }
+                }
+
+                return timeline;
+              })()}
+            </div>
+            <div className="teams-room-chat__footer">
+              {mentionQuery !== null && (() => {
+                const q = mentionQuery.toLowerCase();
+                const matches = activeRoomAgents.filter((a) =>
+                  a.displayName.toLowerCase().includes(q) || a.id.toLowerCase().includes(q)
+                );
+                if (matches.length === 0) return null;
+                return (
+                  <div className="mention-autocomplete">
+                    {matches.map((a, i) => (
+                      <button
+                        key={a.id}
+                        className={`mention-autocomplete__item${i === mentionIdx ? " mention-autocomplete__item--active" : ""}`}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          const ta = roomTextareaRef.current;
+                          if (!ta) return;
+                          const val = ta.value;
+                          const atPos = val.lastIndexOf("@");
+                          if (atPos === -1) return;
+                          ta.value = val.slice(0, atPos) + `@${a.displayName} `;
+                          ta.focus();
+                          setMentionQuery(null);
+                          setMentionIdx(0);
+                        }}
+                      >
+                        <span className="mention-autocomplete__name">{a.displayName}</span>
+                        <span className="mention-autocomplete__role">{a.id}</span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
+              <textarea
+                ref={roomTextareaRef}
+                className="chat-drawer__input"
+                placeholder="Mensagem para a sala... (use @agente para mensagem individual)"
+                onKeyDown={(e) => {
+                  if (mentionQuery !== null) {
+                    const q = mentionQuery.toLowerCase();
+                    const matches = activeRoomAgents.filter((a) =>
+                      a.displayName.toLowerCase().includes(q) || a.id.toLowerCase().includes(q)
+                    );
+                    if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setMentionIdx((prev) => (prev + 1) % Math.max(matches.length, 1));
+                      return;
+                    }
+                    if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setMentionIdx((prev) => (prev - 1 + Math.max(matches.length, 1)) % Math.max(matches.length, 1));
+                      return;
+                    }
+                    if ((e.key === "Tab" || e.key === "Enter") && matches.length > 0) {
+                      e.preventDefault();
+                      const selected = matches[mentionIdx % matches.length];
+                      const ta = e.target as HTMLTextAreaElement;
+                      const val = ta.value;
+                      const atPos = val.lastIndexOf("@");
+                      if (atPos !== -1) {
+                        ta.value = val.slice(0, atPos) + `@${selected.displayName} `;
+                      }
+                      setMentionQuery(null);
+                      setMentionIdx(0);
+                      return;
+                    }
+                    if (e.key === "Escape") {
+                      setMentionQuery(null);
+                      setMentionIdx(0);
+                      return;
+                    }
+                  }
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    const val = (e.target as HTMLTextAreaElement).value.trim();
+                    if (val) {
+                      const mentionPattern = /@([\w\s]+?)(?=\s|$)/g;
+                      const mentioned: string[] = [];
+                      let match;
+                      while ((match = mentionPattern.exec(val)) !== null) {
+                        const name = match[1].trim().toLowerCase();
+                        const agent = activeRoomAgents.find(
+                          (a) => a.displayName.toLowerCase() === name || a.id.toLowerCase() === name
+                        );
+                        if (agent) mentioned.push(agent.id);
+                      }
+                      const cleanMsg = val.replace(/@[\w\s]+?(?=\s@|\s*$)/g, "").replace(/\s{2,}/g, " ").trim() || val;
+                      handleRoomMessage(cleanMsg, mentioned.length > 0 ? mentioned : undefined);
+                      (e.target as HTMLTextAreaElement).value = "";
+                      setMentionQuery(null);
+                    }
+                  }
+                }}
+                onInput={(e) => {
+                  const ta = e.target as HTMLTextAreaElement;
+                  const val = ta.value;
+                  const cursor = ta.selectionStart;
+                  const textBefore = val.slice(0, cursor);
+                  const atMatch = textBefore.match(/@(\w*)$/);
+                  if (atMatch) {
+                    setMentionQuery(atMatch[1]);
+                    setMentionIdx(0);
+                  } else {
+                    setMentionQuery(null);
+                  }
+                }}
+                onBlur={() => {
+                  setTimeout(() => setMentionQuery(null), 200);
+                }}
+                rows={2}
+              />
+            </div>
+          </div>
+        ) : drawerAgent ? (
+          <ChatDrawer
+            agent={drawerAgent}
+            conversation={conversations.get(drawerAgent.id) ?? []}
+            activeResponse={agentResponses.get(drawerAgent.id) ?? null}
+            isThinking={thinkingIds.has(drawerAgent.id)}
+            isStreaming={streamingIds.has(drawerAgent.id)}
+            thinkingText={thinkingTexts.get(drawerAgent.id) ?? ""}
+            onSend={handleReply}
+            onClose={() => {
+              const id = drawerAgent.id;
+              const msgs = conversationsRef.current.get(id) ?? [];
+              const nonInternal = msgs.filter((m) => !m.internal);
+              if (nonInternal.length > 0) {
+                fetch("/api/memory/checkpoint", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ agentId: id, messages: nonInternal, modelId: modelIdRef.current || undefined }),
+                }).catch(() => {});
+                saveHandoffToVault(id, nonInternal);
+              }
+              setDrawerAgentId(null);
+            }}
+            onStop={stopAgent}
+          />
+        ) : (
+          <div className="teams-empty-state">
+            <div className="teams-empty-state__icon">💬</div>
+            <div className="teams-empty-state__title">Selecione um agente</div>
+            <div className="teams-empty-state__subtitle">Escolha um agente na barra lateral para iniciar uma conversa</div>
+          </div>
+        )
+      ) : (
         <>
-          <ConferenceRoom
-            agents={filteredAgents}
+          <div className="main-content__view-header">
+            <ViewToggle viewMode={viewMode} onToggle={handleViewToggle} />
+          </div>
+          {viewMode === "2d" ? (
+            <>
+              <ConferenceRoom
+                agents={filteredAgents}
+                selectedIds={selectedIds}
+                thinkingIds={thinkingIds}
+                arrivingIds={arrivingIds}
+                agentStats={agentStats}
+                onAgentClick={handleAgentClick}
+                onAgentContextMenu={handleAgentContextMenu}
+              />
+              <div className="rooms-row">
+                <JarvisOffice
+                  agents={filteredAgents}
+                  selectedIds={selectedIds}
+                  thinkingIds={thinkingIds}
+                  arrivingIds={arrivingIds}
+                  agentStats={agentStats}
+                  onAgentClick={handleAgentClick}
+                  onAgentContextMenu={handleAgentContextMenu}
+                  onEgg={triggerEgg}
+                />
+                <Kitchen
+                  agents={filteredAgents}
+                  selectedIds={selectedIds}
+                  thinkingIds={thinkingIds}
+                  arrivingIds={arrivingIds}
+                  agentStats={agentStats}
+                  onAgentClick={handleAgentClick}
+                  onAgentContextMenu={handleAgentContextMenu}
+                  onEgg={triggerEgg}
+                />
+              </div>
+            </>
+          ) : (
+            <Scene3D
+              agents={filteredAgents}
+              selectedIds={selectedIds}
+              thinkingIds={thinkingIds}
+              onAgentClick3D={handleAgentClick3D}
+              onEgg={triggerEgg}
+              session={session}
+              clearWorkflow={clearWorkflow}
+            />
+          )}
+          <WorkspaceGrid
+            agents={workspaceAgents}
             selectedIds={selectedIds}
             thinkingIds={thinkingIds}
             arrivingIds={arrivingIds}
@@ -901,49 +1295,8 @@ export function MainContent() {
             onAgentClick={handleAgentClick}
             onAgentContextMenu={handleAgentContextMenu}
           />
-          <div className="rooms-row">
-            <JarvisOffice
-              agents={filteredAgents}
-              selectedIds={selectedIds}
-              thinkingIds={thinkingIds}
-              arrivingIds={arrivingIds}
-              agentStats={agentStats}
-              onAgentClick={handleAgentClick}
-              onAgentContextMenu={handleAgentContextMenu}
-              onEgg={triggerEgg}
-            />
-            <Kitchen
-              agents={filteredAgents}
-              selectedIds={selectedIds}
-              thinkingIds={thinkingIds}
-              arrivingIds={arrivingIds}
-              agentStats={agentStats}
-              onAgentClick={handleAgentClick}
-              onAgentContextMenu={handleAgentContextMenu}
-              onEgg={triggerEgg}
-            />
-          </div>
         </>
-      ) : (
-        <Scene3D
-          agents={filteredAgents}
-          selectedIds={selectedIds}
-          thinkingIds={thinkingIds}
-          onAgentClick3D={handleAgentClick3D}
-          onEgg={triggerEgg}
-          session={session}
-          clearWorkflow={clearWorkflow}
-        />
       )}
-      <WorkspaceGrid
-        agents={workspaceAgents}
-        selectedIds={selectedIds}
-        thinkingIds={thinkingIds}
-        arrivingIds={arrivingIds}
-        agentStats={agentStats}
-        onAgentClick={handleAgentClick}
-        onAgentContextMenu={handleAgentContextMenu}
-      />
       </div>{/* end main-content__view */}
       {popupAnchor && selectedAgents.length > 0 && containerRect && (
         <CommandPopup
@@ -967,7 +1320,7 @@ export function MainContent() {
         onStop={stopAgent}
         onCloseWithHandoff={handleCloseWithHandoff}
       />
-      {drawerAgent && (
+      {!isTeamsLayout && drawerAgent && (
         <ChatDrawer
           agent={drawerAgent}
           conversation={conversations.get(drawerAgent.id) ?? []}
@@ -1006,11 +1359,21 @@ export function MainContent() {
       <EventToast toasts={toasts} onDismiss={dismissToast} />
       <RoomTransition transitions={transitions} onDone={dismissTransition} />
       <button
-        className={`quest-log-toggle ${questLogOpen ? "quest-log-toggle--active" : ""}`}
+        className={`quest-log-toggle ${questLogOpen ? "quest-log-toggle--active" : ""}${isTeamsLayout ? " quest-log-toggle--teams" : ""}`}
         onClick={() => { setQuestLogOpen((v) => !v); playSound("click"); }}
-        title="Quest Log"
+        title={isTeamsLayout ? "Activity Center" : "Quest Log"}
       >
-        📜 QUESTS
+        {isTeamsLayout ? (
+          <>
+            <span className="quest-fab__icon">⚡</span>
+            {(thinkingIds.size > 0 || streamingIds.size > 0) && (
+              <span className="quest-fab__badge">{thinkingIds.size + streamingIds.size}</span>
+            )}
+            <span className="quest-fab__ring" />
+          </>
+        ) : (
+          "📜 QUESTS"
+        )}
       </button>
       {questLogOpen && (
         <QuestLog

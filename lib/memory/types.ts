@@ -15,6 +15,14 @@ export interface ConversationMessage {
   role: "user" | "agent";
   text: string;
   internal?: boolean;
+  targetAgentIds?: string[];
+}
+
+export interface RoomMessage {
+  role: "user" | "agent";
+  text: string;
+  agentId?: string;
+  targetAgentIds?: string[];
 }
 
 export interface VaultEntry {

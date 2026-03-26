@@ -192,6 +192,42 @@ export function loadAllConversations(): Map<string, Msg[]> {
   return result;
 }
 
+// --- Room conversation persistence ---
+
+function roomConversationDir(): string {
+  return path.join(conversationDir(), "rooms");
+}
+
+export function saveRoomConversations(
+  roomData: Record<string, Array<{ role: string; text: string; agentId?: string; targetAgentIds?: string[] }>>
+): void {
+  const dir = roomConversationDir();
+  ensureDir(dir);
+  for (const [roomId, msgs] of Object.entries(roomData)) {
+    if (!roomId || msgs.length === 0) continue;
+    const filePath = path.join(dir, `${roomId}.json`);
+    fs.writeFileSync(filePath, JSON.stringify({ roomId, savedAt: new Date().toISOString(), messages: msgs }, null, 2), "utf-8");
+  }
+}
+
+export function loadAllRoomConversations(): Map<string, Array<{ role: string; text: string; agentId?: string; targetAgentIds?: string[] }>> {
+  const result = new Map<string, Array<{ role: string; text: string; agentId?: string; targetAgentIds?: string[] }>>();
+  const dir = roomConversationDir();
+  if (!fs.existsSync(dir)) return result;
+  try {
+    for (const file of fs.readdirSync(dir)) {
+      if (!file.endsWith(".json")) continue;
+      const filePath = path.join(dir, file);
+      const parsed = JSON.parse(fs.readFileSync(filePath, "utf-8"));
+      if (Array.isArray(parsed.messages) && parsed.messages.length > 0) {
+        const roomId = file.replace(".json", "");
+        result.set(roomId, parsed.messages);
+      }
+    }
+  } catch { /* skip */ }
+  return result;
+}
+
 export function initProjectMemory(projectName: string): void {
   ensureDir(MEMORY_DIR);
   const filePath = projectPath();
