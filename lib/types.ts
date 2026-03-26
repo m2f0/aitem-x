@@ -63,6 +63,13 @@ export interface BmadConfig {
   version: string;
 }
 
+export interface ChatRoom {
+  id: string;
+  name: string;
+  agentIds: string[];
+  createdAt: string;
+}
+
 export interface SessionState {
   activeWorkflow: string | null;
   workflowLabel: string;

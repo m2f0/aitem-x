@@ -6,6 +6,8 @@ import {
   loadLatestConversation,
   loadAllConversations,
   initProjectMemory,
+  saveRoomConversations,
+  loadAllRoomConversations,
 } from "@/lib/bmad/memory-bank";
 
 const VALID_SECTIONS = new Set(["decisions", "lessons", "tasks", "projects", "handoffs", "general"]);
@@ -35,6 +37,15 @@ export async function GET(req: NextRequest) {
       result[id] = msgs;
     }
     return NextResponse.json({ conversations: result });
+  }
+
+  if (action === "room-conversations") {
+    const all = loadAllRoomConversations();
+    const result: Record<string, unknown[]> = {};
+    for (const [roomId, msgs] of all.entries()) {
+      result[roomId] = msgs;
+    }
+    return NextResponse.json({ roomConversations: result });
   }
 
   if (action === "memory") {
@@ -67,6 +78,14 @@ export async function POST(req: NextRequest) {
           saveConversation(id, msgs as Array<{ role: string; text: string }>, modelId);
         }
       }
+      if (body.roomConversations && typeof body.roomConversations === "object") {
+        saveRoomConversations(body.roomConversations);
+      }
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "save-room-conversations" && body.roomConversations) {
+      saveRoomConversations(body.roomConversations);
       return NextResponse.json({ ok: true });
     }
 

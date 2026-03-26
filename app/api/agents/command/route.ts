@@ -320,6 +320,7 @@ function streamViaAcp(
   acpModelSlug?: string,
 ): Response {
   const encoder = new TextEncoder();
+  let activeSessionId: string | undefined;
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -327,9 +328,11 @@ function streamViaAcp(
         try { controller.enqueue(data); return true; } catch { return false; }
       }
 
+      let sessionId: string | undefined;
       try {
         const client = await acpManager.getClient();
-        const sessionId = await acpManager.getOrCreateSession(agentId, WORKSPACE, acpModelSlug);
+        sessionId = await acpManager.getOrCreateSession(agentId, WORKSPACE, acpModelSlug);
+        activeSessionId = sessionId;
 
         const modelLabel = acpModelSlug ?? "Auto";
         safeEnqueue(encoder.encode(sseEvent({
@@ -340,10 +343,9 @@ function streamViaAcp(
         let fullText = "";
         let promptDone = false;
 
-        // Cache kind/title from initial tool_call events (tool_call_update doesn't carry them)
         const toolCallMeta = new Map<string, { kind: string; title: string }>();
 
-        client.onNotification((method, params) => {
+        client.addSessionHandler(sessionId, (method, params) => {
           if (method !== "session/update" || promptDone) return;
 
           const update = (params as { update?: Record<string, unknown> })?.update;
@@ -367,7 +369,6 @@ function streamViaAcp(
             const status = String(update.status ?? "");
             const callId = String(update.toolCallId ?? update.callId ?? "");
 
-            // Cache metadata from initial tool_call event
             if (sessionUpdate === "tool_call" && (update.kind || update.title)) {
               toolCallMeta.set(callId, {
                 kind: String(update.kind ?? ""),
@@ -378,7 +379,6 @@ function streamViaAcp(
             const meta = toolCallMeta.get(callId) ?? { kind: "", title: "" };
             const rawOutput = update.rawOutput as Record<string, unknown> | undefined;
 
-            // Only emit on completed — no noisy "started" indicators
             if (status === "completed") {
               const summary = buildAcpCompletedSummary(meta.kind, meta.title, rawOutput);
               safeEnqueue(encoder.encode(sseEvent({
@@ -398,6 +398,8 @@ function streamViaAcp(
         const result = await client.sendPrompt(sessionId, fullPrompt);
         promptDone = true;
 
+        client.removeSessionHandler(sessionId);
+
         safeEnqueue(encoder.encode(sseEvent({
           type: "done",
           agentName,
@@ -411,6 +413,9 @@ function streamViaAcp(
 
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
+        if (sessionId) {
+          try { (await acpManager.getClient()).removeSessionHandler(sessionId); } catch { /* ignore */ }
+        }
         acpManager.clearSession(agentId);
 
         if (msg.includes("process exited") || msg.includes("not writable")) {
@@ -424,6 +429,13 @@ function streamViaAcp(
       }
 
       try { controller.close(); } catch { /* ignore */ }
+    },
+    cancel() {
+      if (activeSessionId) {
+        acpManager.getClient()
+          .then((c) => c.removeSessionHandler(activeSessionId!))
+          .catch(() => {});
+      }
     },
   });
 

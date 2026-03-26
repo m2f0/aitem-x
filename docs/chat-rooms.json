@@ -1,0 +1,14 @@
+[
+  {
+    "id": "1774464219589",
+    "name": "Sala de Chat 1",
+    "agentIds": [
+      "bmad-master",
+      "dev",
+      "pm",
+      "sm",
+      "tea"
+    ],
+    "createdAt": "2026-03-25T18:43:39.589Z"
+  }
+]
