@@ -1,0 +1,19 @@
+{
+  "name": "4aiteam-x-agent-api",
+  "version": "0.14.5",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx services/agent-api/server.ts",
+    "dev": "tsx watch services/agent-api/server.ts"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "cors": "^2.8.5"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/cors": "^2.8.17",
+    "tsx": "^4.19.0"
+  }
+}
