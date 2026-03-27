@@ -1,0 +1,13 @@
+node_modules
+.next
+.next-dev
+.git
+.cursor
+.worktrees
+.playwright-mcp
+.DS_Store
+*.swp
+*.swo
+npm-debug.log*
+.env.local
+.env.*.local

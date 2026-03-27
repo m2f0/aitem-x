@@ -5,11 +5,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-npm run dev       # Start dev server at http://localhost:3000
-npm run build     # Production build
-npm run lint      # ESLint check
-npm run start     # Start production server
-npm run setup     # Interactive setup wizard (first install / reconfigure)
+npm run dev          # Start dev server at http://localhost:3000
+npm run build        # Production build
+npm run lint         # ESLint check
+npm run start        # Start production server
+npm run setup        # Interactive setup wizard (first install / reconfigure)
+npm run docker:up    # Start all Docker services (nginx + web + agent-api + memory-api)
+npm run docker:down  # Stop all Docker services
+npm run docker:logs  # Follow Docker logs
 ```
 
 No automated test suite exists. Validate changes via `npm run lint` and `npm run build`.
@@ -116,3 +119,16 @@ bmb   → workspace
 ```
 
 Overridable per-module in `aiteam.config.json → locations`.
+
+### Docker Microservices
+
+The app can run as 4 Docker containers orchestrated via `docker-compose.yml`:
+
+| Service | Port | Dir |
+|---------|------|-----|
+| nginx | 80 | `docker/nginx/nginx.conf` |
+| web (Next.js) | 3000 | `docker/web/Dockerfile` |
+| agent-api (Express) | 3001 | `services/agent-api/` |
+| memory-api (Express) | 3002 | `services/memory-api/` |
+
+Nginx routes by path prefix. SSE routes have `proxy_buffering off`. Services share `lib/` code via `@/` path alias (resolved by `tsx` + root `tsconfig.json`). The `services/` directory is excluded from the Next.js build (`tsconfig.json → exclude`). When `DOCKER=1`, `next.config.ts` enables rewrites proxying API calls to the microservices.

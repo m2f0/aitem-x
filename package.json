@@ -44,7 +44,11 @@
     "lint": "next lint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "setup": "node scripts/setup.mjs"
+    "setup": "node scripts/setup.mjs",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "docker:rebuild": "docker compose down && docker compose build --no-cache && docker compose up -d"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",

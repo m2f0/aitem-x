@@ -273,6 +273,33 @@ O painel estará disponível em **http://localhost:3000**.
 
 > Todos os scripts requerem o servidor rodando em `localhost:3000`.
 
+### Docker (Microserviços)
+
+A aplicação pode rodar em containers Docker com 4 serviços separados:
+
+| Serviço | Porta | Descrição |
+|---------|-------|-----------|
+| **nginx** | 80 | Reverse proxy / API gateway (ponto único de entrada) |
+| **web** | 3000 | Next.js UI (SSR + assets estáticos) |
+| **agent-api** | 3001 | API de agentes (Express) — Cursor CLI, ACP, terminal |
+| **memory-api** | 3002 | API de memória (Express) — conversations, vault, sprint, config |
+
+```bash
+# Subir todos os serviços
+npm run docker:up
+
+# Ver logs em tempo real
+npm run docker:logs
+
+# Parar todos os serviços
+npm run docker:down
+
+# Rebuild completo (sem cache)
+npm run docker:rebuild
+```
+
+O Nginx roteia automaticamente por path: `/api/agents/*`, `/api/acp/*`, `/api/bridge`, `/api/terminal/*` vão para o agent-api; `/api/memory/*`, `/api/session/*`, `/api/sprint`, `/api/config`, `/api/workflows`, `/api/rooms/*`, `/api/files/*` vão para o memory-api; todo o restante vai para o Next.js. Rotas SSE (`/api/agents/command`, `/api/session/stream`) têm buffering desabilitado.
+
 ---
 
 ## Estrutura do Projeto
