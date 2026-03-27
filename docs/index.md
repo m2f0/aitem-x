@@ -19,9 +19,9 @@
 - **Tech Stack:** Next.js 15, React 19, TypeScript 5, Three.js 0.183, R3F 9.5, MiniSearch 7.2
 - **Entry Point:** `app/page.tsx` → health check → dashboard
 - **Padrão Arquitetural:** Monolito BFF + File System DB
-- **API Routes:** 19 endpoints (REST + SSE)
-- **Componentes:** ~44 componentes React + hooks (~6.400 LOC)
-- **LOC Total:** ~21.000
+- **API Routes:** 22 endpoints (REST + SSE)
+- **Componentes:** ~49 componentes React + hooks (~8.400 LOC)
+- **LOC Total:** ~15.200
 
 ---
 
@@ -35,8 +35,8 @@
 
 ### Referência Técnica
 
-- [Contratos de API](./api-contracts-aiteam-x.md) — todos os 19 endpoints com schemas de request/response
-- [Inventário de Componentes](./component-inventory-aiteam-x.md) — ~44 componentes, hierarquia, estado e padrões
+- [Contratos de API](./api-contracts-aiteam-x.md) — todos os 22 endpoints com schemas de request/response
+- [Inventário de Componentes](./component-inventory-aiteam-x.md) — ~49 componentes, hierarquia, estado e padrões
 - [Guia de Desenvolvimento](./development-guide-aiteam-x.md) — setup, comandos, convenções e troubleshooting
 
 ---
@@ -69,10 +69,23 @@
 
 ### Superpowers (Features Futuras)
 
+**Specs (Design):**
+
 - [Context Profiles](./superpowers/specs/2026-03-17-context-profiles-design.md) — design de perfis de contexto
 - [3D Scene Overhaul](./superpowers/specs/2026-03-18-3d-scene-overhaul-design.md) — redesign da cena 3D
 - [Portability](./superpowers/specs/2026-03-18-portability-design.md) — portabilidade do projeto
 - [Setup Wizard Web](./superpowers/specs/2026-03-19-setup-wizard-web-design.md) — wizard de setup web
+
+**Plans (Implementação):**
+
+- [Context Profiles Plan](./superpowers/plans/2026-03-17-context-profiles.md) — plano de implementação
+- [3D Scene Overhaul Plan](./superpowers/plans/2026-03-18-3d-scene-overhaul.md) — plano de implementação
+- [Portability Plan](./superpowers/plans/2026-03-18-portability.md) — plano de implementação
+- [Setup Wizard Web Plan](./superpowers/plans/2026-03-19-setup-wizard-web.md) — plano de implementação
+
+### Recursos Visuais
+
+- [Screenshots](./screenshots/) — capturas de tela da interface (dashboard, chat, Memory Vault, filtros)
 
 ---
 

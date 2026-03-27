@@ -1,4 +1,4 @@
-# Análise da Árvore de Código-fonte — AITeam-X
+# Análise da Árvore de Código-fonte — 4AITEAM-X
 
 Mapa anotado da estrutura do projeto com propósito de cada diretório e arquivo crítico.
 
@@ -142,7 +142,7 @@ AITeam/
 │           └── vault.test.ts
 │
 ├── scripts/                       # Utilitários de build e setup
-│   ├── cli.mjs                    # ★ CLI principal (npx aiteam-x)
+│   ├── cli.mjs                    # ★ CLI principal (npx 4aiteam-x)
 │   ├── setup.mjs                  # Wizard interativo de configuração
 │   ├── import-conversations.mjs   # Importador de conversas
 │   ├── crop-avatars.mjs           # Processamento de imagens
@@ -189,7 +189,7 @@ AITeam/
 ├── vitest.config.ts               # Configuração Vitest
 ├── .eslintrc.json                 # ESLint (next/core-web-vitals)
 ├── .gitignore                     # Ignora .memory, .cursor, config, etc.
-├── aiteam.config.json             # ★ Config AITEAM-X (gitignored, criado por setup)
+├── aiteam.config.json             # ★ Config 4AITEAM-X (gitignored, criado por setup)
 ├── aiteam.config.example.json     # Exemplo de configuração
 ├── CLAUDE.md                      # Instruções para Claude Code
 ├── CHANGELOG.md                   # Changelog do projeto
@@ -221,7 +221,7 @@ AITeam/
 |------|---------|-----------|
 | Web App | `app/page.tsx` | Health check → setup ou dashboard |
 | Setup | `app/setup/page.tsx` | Wizard de configuração inicial |
-| CLI | `scripts/cli.mjs` | `npx aiteam-x` — atalho para dev server |
+| CLI | `scripts/cli.mjs` | `npx 4aiteam-x` — atalho para dev server |
 | API | `app/api/*/route.ts` | 17 rotas Next.js API Routes |
 
 ---

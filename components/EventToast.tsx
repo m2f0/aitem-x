@@ -5,7 +5,7 @@ import { useEffect } from "react";
 export interface ToastEvent {
   id: string;
   text: string;
-  type: "success" | "error" | "info" | "milestone";
+  type: "success" | "error" | "info" | "milestone" | "warning";
   agentId?: string;
 }
 
@@ -14,6 +14,7 @@ const TYPE_ICONS: Record<ToastEvent["type"], string> = {
   error: "✕",
   info: "!",
   milestone: "★",
+  warning: "⚠",
 };
 
 const AUTO_DISMISS_MS = 4000;

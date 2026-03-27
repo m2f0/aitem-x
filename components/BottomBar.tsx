@@ -2,16 +2,13 @@
 
 import { useRef, useEffect, useMemo } from "react";
 import type { SprintStatus } from "@/lib/types";
-import { PixelAvatar } from "./PixelAvatar";
 import { playSound } from "@/lib/sound";
-import { useFilterContext } from "./FilterContext";
 
 interface BottomBarProps {
   sprint: SprintStatus | null;
 }
 
 export function BottomBar({ sprint }: BottomBarProps) {
-  const { filteredAgents: agents } = useFilterContext();
   const { done, total, percent, stories } = getSprintProgress(sprint);
   const prevDoneRef = useRef<number | null>(null);
 
@@ -44,16 +41,7 @@ export function BottomBar({ sprint }: BottomBarProps) {
 
   return (
     <footer className="bottom-bar">
-      <div className="bottom-bar__avatars">
-        {agents.slice(0, 8).map((agent) => (
-          <div key={agent.id} className="bottom-bar__avatar" title={agent.displayName}>
-            <PixelAvatar agentId={agent.id} sizeVar="bar" animation="none" />
-            <span
-              className={`bottom-bar__indicator bottom-bar__indicator--${agent.status}`}
-            />
-          </div>
-        ))}
-      </div>
+      <div id="activity-portal-target" className="bottom-bar__activity" />
 
       <div className="sprint-journey">
         <span className="sprint-journey__label">SPRINT</span>
@@ -105,6 +93,8 @@ export function BottomBar({ sprint }: BottomBarProps) {
       <div className="bottom-bar__credits">
         <span className="bottom-bar__credits-powered">
           Powered by{" "}
+          <a href="https://foursys.com.br" target="_blank" rel="noopener noreferrer" className="bottom-bar__credits-link">Foursys</a>
+          {" & "}
           <a href="https://inosx.com" target="_blank" rel="noopener noreferrer" className="bottom-bar__credits-link">INOSX</a>
         </span>
       </div>

@@ -1,6 +1,6 @@
 {
   "name": "aiteam-x",
-  "version": "0.14.1",
+  "version": "0.14.5",
   "description": "Pixel-art dashboard for orchestrating BMAD AI agents with Cursor ACP integration",
   "keywords": [
     "bmad",
@@ -49,6 +49,7 @@
   "dependencies": {
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.5.0",
+    "diff": "^8.0.4",
     "minisearch": "^7.2.0",
     "next": "^15.0.0",
     "react": "^19.0.0",
@@ -58,6 +59,7 @@
     "yaml": "^2.8.2"
   },
   "devDependencies": {
+    "@types/diff": "^7.0.2",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",

@@ -1,10 +1,10 @@
-# AITEAM-X Portability Implementation Plan
+# 4AITEAM-X Portability Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Allow AITEAM-X to be installed in any new machine or project that already has BMAD agents running, by auto-discovering the BMAD installation, adapting to the project's agents and configuration, and guiding the user through setup when needed.
+**Goal:** Allow 4AITEAM-X to be installed in any new machine or project that already has BMAD agents running, by auto-discovering the BMAD installation, adapting to the project's agents and configuration, and guiding the user through setup when needed.
 
-**Architecture:** Config-first hybrid — `aiteam.config.json` stores AITEAM-X-specific presentation config (locations, project metadata, BMAD root path); BMAD files remain the authoritative source for agent data. `AITEAM_BMAD_ROOT` env var overrides the BMAD root path. Dynamic discovery replaces all hardcoded paths and agent maps.
+**Architecture:** Config-first hybrid — `aiteam.config.json` stores 4AITEAM-X-specific presentation config (locations, project metadata, BMAD root path); BMAD files remain the authoritative source for agent data. `AITEAM_BMAD_ROOT` env var overrides the BMAD root path. Dynamic discovery replaces all hardcoded paths and agent maps.
 
 **Tech Stack:** Node.js `readline/promises` (setup CLI in plain JS), Next.js App Router server components (health gate + setup page), TypeScript (`lib/aiteam-config.ts`, `lib/bmad/discovery.ts`, `lib/health.ts`). `yaml` package already in project.
 
@@ -67,7 +67,7 @@
 
 Add at the end of `.gitignore`:
 ```
-# AITEAM-X generated config
+# 4AITEAM-X generated config
 aiteam.config.json
 ```
 
@@ -131,7 +131,7 @@ const DEFAULTS: AiteamConfig = {
 let _cache: AiteamConfig | null = null;
 
 /**
- * Load AITEAM-X config with priority:
+ * Load 4AITEAM-X config with priority:
  * 1. AITEAM_BMAD_ROOT env var (overrides bmadRoot only)
  * 2. aiteam.config.json at project root
  * 3. Hardcoded defaults
@@ -688,7 +688,7 @@ export function parseModuleConfig(module: string): BmadModuleConfig {
     userName: "User",
     communicationLanguage: "pt-br",
     documentOutputLanguage: "pt-br",
-    projectName: "AITEAM-X",
+    projectName: "4AITEAM-X",
   };
 
   try {
@@ -783,7 +783,7 @@ Currently `AGENT_DEFAULT_LOCATIONS` maps per-agent (e.g. `"bmad-master": "office
 The spec uses per-module mapping from `loadConfig().locations` (e.g. `"core": "office"`).
 Location is derived as `locations[agent.module] ?? "workspace"`.
 
-`AGENT_WORKFLOW_MAP` stays as-is (no change needed — it's AITEAM-X presentation logic, not BMAD data).
+`AGENT_WORKFLOW_MAP` stays as-is (no change needed — it's 4AITEAM-X presentation logic, not BMAD data).
 
 - [ ] **Step 1: Update `lib/bmad/agent-mapping.ts`**
 
@@ -1131,7 +1131,7 @@ export default async function SetupPage() {
 
   return (
     <div className="setup-page">
-      <h1 className="setup-title">AITEAM-X — Setup</h1>
+      <h1 className="setup-title">4AITEAM-X — Setup</h1>
 
       <div className="setup-section">
         <h2>Status do Sistema</h2>
@@ -1363,7 +1363,7 @@ This is a standalone plain ES module script — no TypeScript, no Next.js import
 ```mjs
 #!/usr/bin/env node
 /**
- * AITEAM-X Setup Wizard
+ * 4AITEAM-X Setup Wizard
  * Run with: node scripts/setup.mjs  (or npm run setup)
  *
  * Guides through 6 steps:
@@ -1507,7 +1507,7 @@ async function main() {
   const ask = (q) => rl.question(q);
 
   console.log("\n" + C.bold(C.cyan("╔══════════════════════════════╗")));
-  console.log(C.bold(C.cyan("║  AITEAM-X — Wizard de Setup  ║")));
+  console.log(C.bold(C.cyan("║  4AITEAM-X — Wizard de Setup  ║")));
   console.log(C.bold(C.cyan("╚══════════════════════════════╝")) + "\n");
 
   // ── Step 1: Check existing config ──────────────────────────────
@@ -1566,9 +1566,9 @@ async function main() {
   let user        = discovery.user || "";
   let language    = discovery.language || "pt-br";
 
-  const pn = await ask(`  Nome do projeto [${projectName || "AITEAM-X"}]: `);
+  const pn = await ask(`  Nome do projeto [${projectName || "4AITEAM-X"}]: `);
   if (pn.trim()) projectName = pn.trim();
-  if (!projectName) projectName = "AITEAM-X";
+  if (!projectName) projectName = "4AITEAM-X";
 
   const un = await ask(`  Seu nome [${user || "User"}]: `);
   if (un.trim()) user = un.trim();
@@ -1615,7 +1615,7 @@ async function main() {
   // Create .memory/_project.md if not exists
   const projectMemPath = path.join(MEMORY_DIR, "_project.md");
   if (!fs.existsSync(projectMemPath)) {
-    fs.writeFileSync(projectMemPath, `# ${projectName}\n\nContexto compartilhado do projeto para todos os agentes AITEAM-X.\n`, "utf-8");
+    fs.writeFileSync(projectMemPath, `# ${projectName}\n\nContexto compartilhado do projeto para todos os agentes 4AITEAM-X.\n`, "utf-8");
     console.log(C.green("  ✓ .memory/_project.md criado"));
   } else {
     console.log(C.dim("  · .memory/_project.md já existe, mantido"));
@@ -1681,7 +1681,7 @@ Expected: `aiteam.config.json` does NOT appear as untracked.
 
 ```bash
 git add scripts/setup.mjs
-git commit -m "feat: add scripts/setup.mjs — interactive 6-step setup wizard for AITEAM-X portability"
+git commit -m "feat: add scripts/setup.mjs — interactive 6-step setup wizard for 4AITEAM-X portability"
 ```
 
 ---

@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "init-project") {
-      initProjectMemory(body.projectName ?? "AITEAM-X");
+      initProjectMemory(body.projectName ?? "4AITEAM-X");
       return NextResponse.json({ ok: true });
     }
 

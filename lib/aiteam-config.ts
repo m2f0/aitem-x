@@ -29,7 +29,7 @@ const DEFAULTS: AiteamConfig = {
 let _cache: AiteamConfig | null = null;
 
 /**
- * Load AITEAM-X config with priority:
+ * Load 4AITEAM-X config with priority:
  * 1. AITEAM_BMAD_ROOT env var (overrides bmadRoot only)
  * 2. aiteam.config.json at project root
  * 3. Hardcoded defaults

@@ -22,7 +22,8 @@ export function TopBar({ onEgg, onOpenVault }: TopBarProps) {
   const { config } = useDashboardContext();
   const { theme } = useTheme();
   const themeMeta = getThemeMeta(theme);
-  const { info: versionInfo, showBanner, dismiss: dismissUpdate } = useVersionCheck();
+  const { info: versionInfo, /* showBanner, */ dismiss: dismissUpdate } = useVersionCheck();
+  const showBanner = false;
   const [time, setTime] = useState("");
   const [muted, setMutedState] = useState(true);
   const [bgmOn, setBgmOn] = useState(false);
@@ -95,9 +96,9 @@ export function TopBar({ onEgg, onOpenVault }: TopBarProps) {
     <header className="top-bar">
       <span className="top-bar__title" onClick={() => onEgg?.("title")} style={{ cursor: "pointer" }}>
         {themeMeta.logo ? (
-          <img src={themeMeta.logo} alt="AITEAM-X" className="top-bar__logo" draggable={false} />
+          <img src={themeMeta.logo} alt="4AITEAM-X" className="top-bar__logo" draggable={false} />
         ) : (
-          <>AITEAM-X Beta v{APP_VERSION}</>
+          <>4AITEAM-X Beta v{APP_VERSION}</>
         )}
       </span>
       <div className="top-bar__actions">

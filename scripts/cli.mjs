@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * AITEAM-X CLI — Instalação simplificada via npx
+ * 4AITEAM-X CLI — Instalação simplificada via npx
  *
  * Uso:
- *   npx aiteam-x@latest           → instala no diretório atual
- *   npx aiteam-x@latest meu-projeto → cria em meu-projeto/
+ *   npx 4aiteam-x@latest           → instala no diretório atual
+ *   npx 4aiteam-x@latest meu-projeto → cria em meu-projeto/
  *
  * Fluxo: degit (baixa template) → mescla arquivos → npm install → npm run setup (abre browser)
  */
@@ -18,6 +18,7 @@ import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO = "INOSX/AITeam#main";
+const CLI_VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf-8")).version;
 
 const C = {
   green:  (s) => `\x1b[32m${s}\x1b[0m`,
@@ -54,11 +55,12 @@ function mergePackageJson(templatePath, targetPath) {
   const cur = JSON.parse(fs.readFileSync(targetPath, "utf-8"));
   const merged = {
     ...cur,
-    dependencies:    { ...(tpl.dependencies    ?? {}), ...(cur.dependencies    ?? {}) },
-    devDependencies: { ...(tpl.devDependencies ?? {}), ...(cur.devDependencies ?? {}) },
-    scripts:         { ...(tpl.scripts         ?? {}), ...(cur.scripts         ?? {}) },
+    dependencies:    { ...(cur.dependencies    ?? {}), ...(tpl.dependencies    ?? {}) },
+    devDependencies: { ...(cur.devDependencies ?? {}), ...(tpl.devDependencies ?? {}) },
+    scripts:         { ...(cur.scripts         ?? {}), ...(tpl.scripts         ?? {}) },
   };
-  if (tpl.bin && !cur.bin) merged.bin = tpl.bin;
+  if (tpl.version) merged.version = tpl.version;
+  if (tpl.bin) merged.bin = tpl.bin;
   fs.writeFileSync(targetPath, JSON.stringify(merged, null, 2) + "\n", "utf-8");
   console.log(C.dim("     package.json mesclado (deps + scripts adicionados)"));
 }
@@ -124,7 +126,7 @@ function checkNotRoot() {
   console.log(C.yellow("  Rodar como root faz com que todos os arquivos criados"));
   console.log(C.yellow("  pertençam ao root, causando erros de permissão depois.\n"));
   console.log("  " + C.bold("Use sem sudo:"));
-  console.log("  " + C.cyan("npx aiteam-x@latest") + "\n");
+  console.log("  " + C.cyan("npx 4aiteam-x@latest") + "\n");
   process.exit(1);
 }
 
@@ -135,8 +137,10 @@ async function main() {
   const cwd       = process.cwd();
   const absTarget = path.resolve(cwd, targetDir);
 
+  const banner = `4AITEAM-X — Instalação v${CLI_VERSION}`;
+  const pad = Math.max(0, 36 - banner.length);
   console.log("\n" + C.bold(C.cyan("╔══════════════════════════════════════╗")));
-  console.log(C.bold(C.cyan("║  AITEAM-X — Instalação v0.14.1       ║")));
+  console.log(C.bold(C.cyan(`║  ${banner}${" ".repeat(pad)}  ║`)));
   console.log(C.bold(C.cyan("╚══════════════════════════════════════╝")) + "\n");
 
   const empty   = isDirEmpty(absTarget);
@@ -151,7 +155,7 @@ async function main() {
       console.log(C.yellow("  Diretório não está vazio."));
       console.log(C.dim("  Arquivos existentes não serão sobrescritos.\n"));
     }
-    const answer = await ask("  Instalar AITEAM-X aqui? (s/N) ");
+    const answer = await ask("  Instalar 4AITEAM-X aqui? (s/N) ");
     if (answer !== "s" && answer !== "sim") {
       console.log(C.dim("\n  Instalação cancelada.\n"));
       process.exit(0);
@@ -160,10 +164,10 @@ async function main() {
   }
 
   fs.mkdirSync(absTarget, { recursive: true });
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "aiteam-x-"));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "4aiteam-x-"));
 
   try {
-    console.log(C.bold("1. Baixando template AITEAM-X..."));
+    console.log(C.bold("1. Baixando template 4AITEAM-X..."));
     fixDegitCache();
     let downloaded = false;
     try {
@@ -188,6 +192,11 @@ async function main() {
 
     if (!empty) {
       console.log(C.bold("2. Mesclando arquivos (existentes preservados)..."));
+      const nextDir = path.join(absTarget, ".next");
+      if (fs.existsSync(nextDir)) {
+        fs.rmSync(nextDir, { recursive: true, force: true });
+        console.log(C.dim("     Cache .next removido"));
+      }
       copyMerge(tmpDir, absTarget);
       console.log(C.green("   ✓ Arquivos mesclados\n"));
     } else {

@@ -148,7 +148,7 @@ export function parseModuleConfig(module: string): BmadModuleConfig {
     userName: "User",
     communicationLanguage: "pt-br",
     documentOutputLanguage: "pt-br",
-    projectName: "AITEAM-X",
+    projectName: "4AITEAM-X",
   };
 
   try {

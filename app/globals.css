@@ -1681,62 +1681,74 @@ html[data-theme="teams"] .quest-log {
    Teams Activity FAB Button
    ═══════════════════════════════════════════════ */
 
-.quest-log-toggle--teams {
-  width: 48px;
-  height: 48px;
-  border-radius: 50% !important;
-  padding: 0 !important;
-  border: none !important;
-  background: linear-gradient(135deg, #FF5315 0%, #ff6b35 100%) !important;
-  color: #fff !important;
-  box-shadow: 0 4px 16px rgba(255, 83, 21, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3) !important;
-  font-size: 20px !important;
-  display: flex;
+html[data-theme="teams"] .quest-log-toggle {
+  position: static;
+  width: auto;
+  height: 26px;
+  border-radius: 5px;
+  padding: 0 10px 0 7px;
+  border: 1px solid rgba(255, 83, 21, 0.25);
+  background: rgba(255, 83, 21, 0.08);
+  color: #FF5315;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  z-index: 200;
-  transition: transform 0.2s, box-shadow 0.2s;
+  gap: 5px;
+  z-index: 2;
+  transition: all 0.15s ease;
   overflow: visible;
+  cursor: pointer;
+  flex-shrink: 0;
+  bottom: auto;
+  right: auto;
 }
 
-.quest-log-toggle--teams:hover {
-  transform: scale(1.08);
-  box-shadow: 0 6px 24px rgba(255, 83, 21, 0.55), 0 3px 10px rgba(0, 0, 0, 0.4) !important;
-  background: linear-gradient(135deg, #ff7a45 0%, #ff8f5c 100%) !important;
+html[data-theme="teams"] .quest-log-toggle:hover {
+  transform: none;
+  background: rgba(255, 83, 21, 0.22);
+  border-color: rgba(255, 83, 21, 0.5);
+  box-shadow: 0 0 8px rgba(255, 83, 21, 0.2);
 }
 
-.quest-log-toggle--teams.quest-log-toggle--active {
-  background: linear-gradient(135deg, #ff6b35 0%, #FF5315 100%) !important;
-  transform: scale(1.08) rotate(15deg);
-  box-shadow: 0 6px 24px rgba(255, 107, 53, 0.5), 0 3px 10px rgba(0, 0, 0, 0.4) !important;
+html[data-theme="teams"] .quest-log-toggle.quest-log-toggle--active {
+  background: rgba(255, 83, 21, 0.25);
+  border-color: #FF5315;
+  transform: none;
+  box-shadow: 0 0 10px rgba(255, 83, 21, 0.3);
 }
 
 .quest-fab__icon {
-  font-size: 20px;
+  font-size: 13px;
   z-index: 2;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+  line-height: 1;
+}
+
+.quest-fab__label {
+  font-family: "Segoe UI", -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
 }
 
 .quest-fab__badge {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 20px;
-  height: 20px;
-  border-radius: 10px;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 8px;
   background: #e74c3c;
   color: #fff;
-  font-size: 11px;
+  font-size: 9px;
   font-weight: 700;
   font-family: "Segoe UI", sans-serif;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 5px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  padding: 0 3px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
   z-index: 3;
   animation: badge-pop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -1747,12 +1759,7 @@ html[data-theme="teams"] .quest-log {
 }
 
 .quest-fab__ring {
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 83, 21, 0.5);
-  animation: fab-ring-pulse 2s ease-in-out infinite;
-  pointer-events: none;
+  display: none;
 }
 
 .quest-log-toggle--teams.quest-log-toggle--active .quest-fab__ring {
@@ -1776,24 +1783,24 @@ html[data-theme="teams"] .quest-log {
 
 .activity-center {
   position: fixed;
-  bottom: 84px;
-  right: 24px;
-  width: 380px;
-  max-height: 70vh;
-  background: #222239;
-  border: 1px solid #2d3050;
-  border-radius: 12px;
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.04);
-  z-index: 300;
+  top: 130px;
+  left: 232px;
+  width: 320px;
+  max-height: 50vh;
+  background: var(--color-bg-panel, #222239);
+  border: 1px solid var(--color-border, #2d3050);
+  border-radius: 10px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  z-index: 1200;
   display: flex;
   flex-direction: column;
-  animation: activity-slide-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: activity-slide-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   overflow: hidden;
 }
 
 @keyframes activity-slide-in {
   0% {
-    transform: translateY(16px) scale(0.96);
+    transform: translateY(-8px) scale(0.97);
     opacity: 0;
   }
   100% {
@@ -1812,12 +1819,12 @@ html[data-theme="teams"] .quest-log {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 18px 8px;
+  padding: 10px 14px 6px;
 }
 
 .activity-center__title {
   font-family: "Segoe UI", -apple-system, sans-serif;
-  font-size: 16px;
+  font-size: 13px;
   font-weight: 600;
   color: #fff;
 }
@@ -1845,25 +1852,25 @@ html[data-theme="teams"] .quest-log {
 .activity-center__tabs {
   display: flex;
   gap: 0;
-  padding: 0 18px;
+  padding: 0 14px;
 }
 
 .activity-center__tab {
   flex: 1;
-  padding: 8px 0;
+  padding: 6px 0;
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
   color: #8a8a8a;
   font-family: "Segoe UI", sans-serif;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
   cursor: pointer;
   transition: color 0.12s, border-color 0.12s;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .activity-center__tab:hover {
@@ -1894,7 +1901,7 @@ html[data-theme="teams"] .quest-log {
 .activity-center__metrics {
   display: flex;
   gap: 0;
-  padding: 12px 18px;
+  padding: 8px 14px;
   border-bottom: 1px solid #2d3050;
   flex-shrink: 0;
 }
@@ -1904,12 +1911,12 @@ html[data-theme="teams"] .quest-log {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
 }
 
 .activity-center__metric-value {
   font-family: "Segoe UI", sans-serif;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 700;
   color: #fff;
 }
@@ -1946,8 +1953,8 @@ html[data-theme="teams"] .quest-log {
 /* Activity Card */
 .activity-card {
   display: flex;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 8px;
+  padding: 7px 10px;
   border-radius: 6px;
   position: relative;
   transition: background 0.12s;
@@ -1962,8 +1969,8 @@ html[data-theme="teams"] .quest-log {
 .activity-card__avatar {
   flex-shrink: 0;
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3569,6 +3576,12 @@ body {
   background: var(--color-bg-panel);
   border-top: var(--border-width) var(--border-style) var(--color-border);
   align-items: center;
+}
+
+.bottom-bar__activity {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .bottom-bar__avatars {
@@ -5818,6 +5831,11 @@ body {
              toast-glow 1.5s ease-in-out infinite 0.3s;
 }
 
+.event-toast--warning {
+  border-color: #e67e22;
+  box-shadow: 0 0 10px rgba(230, 126, 34, 0.2), 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
 .event-toast__icon {
   font-size: 16px;
   font-weight: bold;
@@ -5847,6 +5865,10 @@ body {
   color: #f39c12;
 }
 
+.event-toast--warning .event-toast__icon {
+  color: #e67e22;
+}
+
 .event-toast__text {
   flex: 1;
   white-space: nowrap;
@@ -5873,6 +5895,10 @@ body {
 
 .event-toast--milestone .event-toast__progress {
   background: #f39c12;
+}
+
+.event-toast--warning .event-toast__progress {
+  background: #e67e22;
 }
 
 @keyframes toast-in {
@@ -7987,4 +8013,260 @@ body {
 
 .thinking-block--open {
   border-color: rgba(100, 160, 255, 0.25);
+}
+
+/* ── Inline Diff Cards (Cursor-style) ──────────────────────────────── */
+
+.inline-diff-group {
+  margin: 6px 0 2px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--color-border, #333);
+  background: var(--color-bg-dark, #111);
+}
+
+.inline-diff-group__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01));
+  border-bottom: 1px solid var(--color-border, #333);
+  font-size: 12px;
+  color: var(--color-text-muted, #aaa);
+}
+
+.inline-diff-group__icon {
+  font-size: 13px;
+}
+
+.inline-diff-group__title {
+  font-weight: 600;
+  color: var(--color-text, #fff);
+}
+
+.inline-diff__btn-group-action {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border: 1px solid rgba(78, 201, 110, 0.25);
+  border-radius: 6px;
+  background: linear-gradient(135deg, rgba(78, 201, 110, 0.12), rgba(78, 201, 110, 0.06));
+  color: #4ec96e;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(4px);
+}
+
+.inline-diff__btn-group-action:hover {
+  background: linear-gradient(135deg, rgba(78, 201, 110, 0.25), rgba(78, 201, 110, 0.15));
+  border-color: rgba(78, 201, 110, 0.5);
+  box-shadow: 0 0 12px rgba(78, 201, 110, 0.15);
+  transform: translateY(-1px);
+}
+
+.inline-diff__btn-group-action:active {
+  transform: translateY(0);
+}
+
+.inline-diff {
+  border-top: 1px solid var(--color-border, #333);
+  transition: opacity 0.3s;
+}
+
+.inline-diff:first-of-type {
+  border-top: none;
+}
+
+.inline-diff--resolved {
+  opacity: 0.55;
+}
+
+.inline-diff__header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.12s;
+}
+
+.inline-diff__header:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.inline-diff__file-info {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.inline-diff__icon {
+  font-size: 10px;
+  color: var(--color-text-muted, #888);
+  width: 12px;
+  flex-shrink: 0;
+}
+
+.inline-diff__dir {
+  color: var(--color-text-muted, #666);
+  font-family: "Source Code Pro", "Fira Code", monospace;
+  font-size: 11px;
+}
+
+.inline-diff__name {
+  font-family: "Source Code Pro", "Fira Code", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text, #e0e0e0);
+  white-space: nowrap;
+}
+
+.inline-diff__stats {
+  display: flex;
+  gap: 4px;
+  font-family: "Source Code Pro", monospace;
+  font-size: 10px;
+  margin-left: 6px;
+}
+
+.inline-diff__stat--add {
+  color: #4ec96e;
+}
+
+.inline-diff__stat--del {
+  color: #f34a38;
+}
+
+.inline-diff__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-left: 8px;
+  border: 1px solid transparent;
+}
+
+.inline-diff__badge--approved {
+  background: rgba(78, 201, 110, 0.1);
+  color: #4ec96e;
+  border-color: rgba(78, 201, 110, 0.2);
+}
+
+.inline-diff__badge--denied {
+  background: rgba(243, 74, 56, 0.1);
+  color: #f34a38;
+  border-color: rgba(243, 74, 56, 0.2);
+}
+
+.inline-diff__actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.inline-diff__btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.inline-diff__btn-icon {
+  font-size: 11px;
+  line-height: 1;
+}
+
+.inline-diff__btn-label {
+  font-size: 10px;
+  letter-spacing: 0.3px;
+}
+
+.inline-diff__btn--approve {
+  color: #4ec96e;
+  border-color: rgba(78, 201, 110, 0.2);
+  background: rgba(78, 201, 110, 0.06);
+}
+
+.inline-diff__btn--approve:hover {
+  background: rgba(78, 201, 110, 0.2);
+  border-color: rgba(78, 201, 110, 0.4);
+  box-shadow: 0 0 8px rgba(78, 201, 110, 0.12);
+  transform: translateY(-1px);
+}
+
+.inline-diff__btn--approve:active {
+  transform: translateY(0);
+}
+
+.inline-diff__btn--deny {
+  color: #f34a38;
+  border-color: rgba(243, 74, 56, 0.2);
+  background: rgba(243, 74, 56, 0.06);
+}
+
+.inline-diff__btn--deny:hover {
+  background: rgba(243, 74, 56, 0.2);
+  border-color: rgba(243, 74, 56, 0.4);
+  box-shadow: 0 0 8px rgba(243, 74, 56, 0.12);
+  transform: translateY(-1px);
+}
+
+.inline-diff__btn--deny:active {
+  transform: translateY(0);
+}
+
+.inline-diff__code {
+  max-height: 300px;
+  overflow: auto;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.2);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+}
+
+.inline-diff__line {
+  padding: 0 12px;
+  font-family: "Source Code Pro", "Fira Code", "Cascadia Code", monospace;
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre;
+  min-height: 18px;
+}
+
+.inline-diff__line--add {
+  background: rgba(78, 201, 110, 0.08);
+  color: #b5f0c0;
+}
+
+.inline-diff__line--del {
+  background: rgba(243, 74, 56, 0.08);
+  color: #f5b0aa;
+}
+
+.inline-diff__line--hunk {
+  color: rgba(140, 180, 255, 0.5);
+  font-style: italic;
+  background: rgba(100, 160, 255, 0.03);
 }

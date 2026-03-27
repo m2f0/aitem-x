@@ -10,7 +10,7 @@ export default async function SetupPage() {
 
   return (
     <div className="setup-page">
-      <h1 className="setup-title">AITEAM-X — Setup</h1>
+      <h1 className="setup-title">4AITEAM-X — Setup</h1>
       <SetupWizard data={discovery} />
     </div>
   );
