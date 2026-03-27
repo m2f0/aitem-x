@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * AITEAM-X Setup Launcher
+ * 4AITEAM-X Setup Launcher
  * Run with: node scripts/setup.mjs  (or npm run setup)
  *
  * This script only:
@@ -116,7 +116,7 @@ async function main() {
   checkNotRoot();
 
   console.log("\n" + C.bold(C.cyan("╔══════════════════════════════════════╗")));
-  console.log(C.bold(C.cyan("║       AITEAM-X — Setup Wizard        ║")));
+  console.log(C.bold(C.cyan("║       4AITEAM-X — Setup Wizard        ║")));
   console.log(C.bold(C.cyan("╚══════════════════════════════════════╝")) + "\n");
 
   // Always force setupComplete=false so the web wizard loads
@@ -189,7 +189,7 @@ async function main() {
   if (completed) {
     const cfg = readConfig();
     console.log(C.bold(C.green("\n  ✓ Setup concluído!")) +
-      C.dim(` — ${cfg?.projectName || "AITEAM-X"} (${cfg?.user || "User"})`));
+      C.dim(` — ${cfg?.projectName || "4AITEAM-X"} (${cfg?.user || "User"})`));
     console.log(C.green(`  Dashboard: ${actualUrl}\n`));
 
     if (serverProcess) {

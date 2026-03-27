@@ -1,4 +1,4 @@
-# Catálogo de Contratos da API — AITeam-X
+# Catálogo de Contratos da API — 4AITEAM-X
 
 Documentação gerada a partir dos handlers em `app/api/`. Todas as rotas são servidas pelo mesmo host da aplicação Next.js (BFF); não há middleware de autenticação HTTP explícito nos arquivos analisados — a proteção é por origem (localhost) ou convenção (`internalCommand`) onde indicado.
 
@@ -142,7 +142,7 @@ Documentação gerada a partir dos handlers em `app/api/`. Todas as rotas são s
 | `save-conversation` | `agentId`, `messages[]`, `modelId?` | `200` `{ ok }` |
 | `save-conversations` | `conversations`, `modelId?` | `200` `{ ok }` |
 | `append-memory` | `agentId`, `section`, `text` (1–10k chars) | `200` `{ ok }` |
-| `init-project` | `projectName?` (default `"AITEAM-X"`) | `200` `{ ok }` |
+| `init-project` | `projectName?` (default `"4AITEAM-X"`) | `200` `{ ok }` |
 
 **Descrição:** Persistência de conversas e anexos na memory bank.
 

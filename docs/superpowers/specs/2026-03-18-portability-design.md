@@ -1,8 +1,8 @@
-# AITEAM-X Portability — Design Spec
+# 4AITEAM-X Portability — Design Spec
 
-**Goal:** Allow AITEAM-X to be installed in any new machine or project that already has BMAD agents running, by auto-discovering the BMAD installation, adapting to the project's agents and configuration, and guiding the user through setup when needed.
+**Goal:** Allow 4AITEAM-X to be installed in any new machine or project that already has BMAD agents running, by auto-discovering the BMAD installation, adapting to the project's agents and configuration, and guiding the user through setup when needed.
 
-**Architecture:** Config-first hybrid — `aiteam.config.json` stores AITEAM-X-specific presentation config (locations, project metadata, BMAD root path); BMAD files remain the authoritative source for agent data. `AITEAM_BMAD_ROOT` env var overrides the BMAD root path for external projects or CI environments. Dynamic discovery replaces all hardcoded paths and agent maps.
+**Architecture:** Config-first hybrid — `aiteam.config.json` stores 4AITEAM-X-specific presentation config (locations, project metadata, BMAD root path); BMAD files remain the authoritative source for agent data. `AITEAM_BMAD_ROOT` env var overrides the BMAD root path for external projects or CI environments. Dynamic discovery replaces all hardcoded paths and agent maps.
 
 **Tech Stack:** Node.js `readline` (setup CLI), Next.js App Router server components (health gate + setup page), TypeScript (`lib/aiteam-config.ts`, `lib/bmad/discovery.ts`, `lib/health.ts`).
 
@@ -10,12 +10,12 @@
 
 ## Installation Model
 
-AITEAM-X supports two modes:
+4AITEAM-X supports two modes:
 
-1. **Embedded** (default) — AITEAM-X is cloned into the root of the BMAD project. `bmadRoot` defaults to `"./"`. No env var needed.
-2. **External** — AITEAM-X runs in its own directory. `AITEAM_BMAD_ROOT` env var (or `bmadRoot` in `aiteam.config.json`) points to the BMAD project root.
+1. **Embedded** (default) — 4AITEAM-X is cloned into the root of the BMAD project. `bmadRoot` defaults to `"./"`. No env var needed.
+2. **External** — 4AITEAM-X runs in its own directory. `AITEAM_BMAD_ROOT` env var (or `bmadRoot` in `aiteam.config.json`) points to the BMAD project root.
 
-Both modes are configured via `npm run setup`. `.memory/` is always relative to the AITEAM-X install directory (`process.cwd()` of the Next.js app), not `bmadRoot` — it holds AITEAM-X-specific state, not BMAD state.
+Both modes are configured via `npm run setup`. `.memory/` is always relative to the 4AITEAM-X install directory (`process.cwd()` of the Next.js app), not `bmadRoot` — it holds 4AITEAM-X-specific state, not BMAD state.
 
 ---
 
@@ -163,7 +163,7 @@ Node.js interactive CLI using `readline` (no extra dependencies).
 
 5. **Assign module locations** — for each module in `DiscoveryResult.modules`, show agent count and suggest default location. Ask `[S/n]`. If N, show options: `conference / office / kitchen / workspace`.
 
-6. **Create memory files and write config** — create `.memory/_project.md` and `.memory/{agent-id}.md` for each discovered agent (skip if file already exists; `.memory/` is always relative to AITEAM-X install dir). Write `aiteam.config.json` with `setupComplete: true`. Print summary.
+6. **Create memory files and write config** — create `.memory/_project.md` and `.memory/{agent-id}.md` for each discovered agent (skip if file already exists; `.memory/` is always relative to 4AITEAM-X install dir). Write `aiteam.config.json` with `setupComplete: true`. Print summary.
 
 ### `package.json`
 
@@ -231,7 +231,7 @@ Server component. Displays health report with guided instructions:
 - Shows the action string for each issue
 - Displays the command to run (`npm run setup`)
 - Client child component with a "Verificar novamente" button (`router.refresh()`)
-- Styled consistent with AITEAM-X pixel-art theme (VT323 font, CSS custom properties)
+- Styled consistent with 4AITEAM-X pixel-art theme (VT323 font, CSS custom properties)
 
 No forms — setup is done entirely via CLI. Page is read-only guidance.
 

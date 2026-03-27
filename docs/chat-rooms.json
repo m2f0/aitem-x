@@ -1,14 +1,12 @@
 [
   {
-    "id": "1774464219589",
-    "name": "Sala de Chat 1",
+    "id": "1774615340773",
+    "name": "Sala 1",
     "agentIds": [
       "bmad-master",
-      "dev",
-      "pm",
-      "sm",
-      "tea"
+      "bmad-builder",
+      "game-scrum-master"
     ],
-    "createdAt": "2026-03-25T18:43:39.589Z"
+    "createdAt": "2026-03-27T12:42:20.773Z"
   }
 ]

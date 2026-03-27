@@ -1,13 +1,12 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { MarkdownRenderer } from "./MarkdownRenderer";
 import { MessageRenderer } from "./MessageRenderer";
 import { CopyButton } from "./CopyButton";
 import { ThinkingBlock } from "./ThinkingBlock";
 import type { Agent } from "@/lib/types";
 import type { AgentResponse } from "./MainContent";
-import type { ConversationMessage } from "@/lib/memory/types";
+import type { ConversationMessage, FileDiffData } from "@/lib/memory/types";
 
 const MIN_WIDTH = 300;
 const MAX_WIDTH_RATIO = 0.85;
@@ -36,6 +35,9 @@ interface ChatDrawerProps {
   onSend: (agentId: string, message: string) => void;
   onClose: () => void;
   onStop: (agentId: string) => void;
+  onApproveDiff?: (filePath: string) => void;
+  onDenyDiff?: (filePath: string) => void;
+  onApproveAll?: () => void;
 }
 
 function getStatusColor(status: string): string {
@@ -57,6 +59,82 @@ function getModuleColor(module: string): string {
   }
 }
 
+function parseDiffStats(diff: string): { added: number; removed: number } {
+  let added = 0, removed = 0;
+  for (const line of diff.split("\n")) {
+    if (line.startsWith("+") && !line.startsWith("+++")) added++;
+    else if (line.startsWith("-") && !line.startsWith("---")) removed++;
+  }
+  return { added, removed };
+}
+
+function InlineDiffCard({
+  diff,
+  onApprove,
+  onDeny,
+}: {
+  diff: FileDiffData;
+  onApprove: () => void;
+  onDeny: () => void;
+}) {
+  const [expanded, setExpanded] = useState(diff.status === "pending");
+  const stats = parseDiffStats(diff.diff);
+  const fileName = diff.filePath.split("/").pop() || diff.filePath;
+  const dirPath = diff.filePath.includes("/") ? diff.filePath.slice(0, diff.filePath.lastIndexOf("/") + 1) : "";
+
+  const lines = diff.diff.split("\n").filter((l) => {
+    if (l.startsWith("===") || l.startsWith("---") || l.startsWith("+++")) return false;
+    if (l.startsWith("diff ")) return false;
+    return true;
+  });
+
+  const statusBadge = diff.status === "approved"
+    ? <span className="inline-diff__badge inline-diff__badge--approved">Aprovado</span>
+    : diff.status === "denied"
+    ? <span className="inline-diff__badge inline-diff__badge--denied">Revertido</span>
+    : null;
+
+  return (
+    <div className={`inline-diff ${diff.status !== "pending" ? "inline-diff--resolved" : ""}`}>
+      <div className="inline-diff__header" onClick={() => setExpanded(!expanded)}>
+        <div className="inline-diff__file-info">
+          <span className="inline-diff__icon">{expanded ? "▾" : "▸"}</span>
+          <span className="inline-diff__dir">{dirPath}</span>
+          <span className="inline-diff__name">{fileName}</span>
+          <span className="inline-diff__stats">
+            {stats.added > 0 && <span className="inline-diff__stat--add">+{stats.added}</span>}
+            {stats.removed > 0 && <span className="inline-diff__stat--del">-{stats.removed}</span>}
+          </span>
+          {statusBadge}
+        </div>
+        {diff.status === "pending" && (
+          <div className="inline-diff__actions" onClick={(e) => e.stopPropagation()}>
+            <button className="inline-diff__btn inline-diff__btn--approve" onClick={onApprove}>
+              <span className="inline-diff__btn-icon">✓</span>
+              <span className="inline-diff__btn-label">Aprovar</span>
+            </button>
+            <button className="inline-diff__btn inline-diff__btn--deny" onClick={onDeny}>
+              <span className="inline-diff__btn-icon">✕</span>
+              <span className="inline-diff__btn-label">Negar</span>
+            </button>
+          </div>
+        )}
+      </div>
+      {expanded && (
+        <div className="inline-diff__code">
+          {lines.map((line, i) => {
+            let cls = "inline-diff__line";
+            if (line.startsWith("@@")) cls += " inline-diff__line--hunk";
+            else if (line.startsWith("+")) cls += " inline-diff__line--add";
+            else if (line.startsWith("-")) cls += " inline-diff__line--del";
+            return <div key={i} className={cls}>{line || " "}</div>;
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ChatDrawer({
   agent,
   conversation,
@@ -67,6 +145,9 @@ export function ChatDrawer({
   onSend,
   onClose,
   onStop,
+  onApproveDiff,
+  onDenyDiff,
+  onApproveAll,
 }: ChatDrawerProps) {
   const [input, setValue] = useState("");
   const [inputHistory, setInputHistory] = useState<string[]>(() => loadHistory(agent.id));
@@ -110,7 +191,6 @@ export function ChatDrawer({
     document.addEventListener("pointerup", onUp);
   }, []);
 
-  // Scroll to bottom when conversation updates, streaming, or agent changes
   useEffect(() => {
     const el = bodyRef.current;
     if (!el) return;
@@ -119,7 +199,6 @@ export function ChatDrawer({
     });
   }, [agent.id, conversation, isThinking, activeResponse?.text]);
 
-  // Focus input and reload history on agent change
   useEffect(() => {
     if (!busy) textareaRef.current?.focus();
     setInputHistory(loadHistory(agent.id));
@@ -157,19 +236,14 @@ export function ChatDrawer({
     }
   };
 
-  // Filter internal messages (handoff summaries etc.)
   const visible = conversation.filter((m) => !m.internal);
-  // While streaming, the last agent message is already shown in the streaming block below —
-  // exclude it from the history to avoid rendering it twice.
   const displayMessages = (isStreaming && activeResponse && visible.length > 0 && visible[visible.length - 1].role === "agent")
     ? visible.slice(0, -1)
     : visible;
 
   return (
     <div className="chat-drawer" style={{ width: drawerWidth }}>
-      {/* Resize handle */}
       <div className="chat-drawer__resize-handle" onPointerDown={onResizeStart} />
-      {/* Header */}
       <div className="chat-drawer__header" style={{ borderLeftColor: moduleColor }}>
         <div className="chat-drawer__agent-info">
           <span className="chat-drawer__agent-name" style={{ color: moduleColor }}>
@@ -200,7 +274,6 @@ export function ChatDrawer({
         </div>
       </div>
 
-      {/* Conversation body */}
       <div className="chat-drawer__body" ref={bodyRef}>
         {displayMessages.length === 0 && !busy && (
           <div className="chat-drawer__empty">
@@ -211,22 +284,50 @@ export function ChatDrawer({
         )}
 
         {displayMessages.map((msg, i) => (
-          <div key={i} className={`chat-drawer__msg chat-drawer__msg--${msg.role}`}>
-            <span className="chat-drawer__msg-label">
-              {msg.role === "user" ? "YOU" : agent.displayName}
-            </span>
-            {msg.role === "user" ? (
-              <div className="chat-drawer__user-text">{msg.text}</div>
-            ) : (
-              <div className="chat-drawer__agent-text">
-                <MessageRenderer text={msg.text} />
-                <CopyButton text={msg.text} />
+          <div key={i}>
+            <div className={`chat-drawer__msg chat-drawer__msg--${msg.role}`}>
+              <span className="chat-drawer__msg-label">
+                {msg.role === "user" ? "YOU" : agent.displayName}
+              </span>
+              {msg.role === "user" ? (
+                <div className="chat-drawer__user-text">{msg.text}</div>
+              ) : (
+                <div className="chat-drawer__agent-text">
+                  <MessageRenderer text={msg.text} />
+                  <CopyButton text={msg.text} />
+                </div>
+              )}
+            </div>
+            {msg.diffs && msg.diffs.length > 0 && (
+              <div className="inline-diff-group">
+                <div className="inline-diff-group__header">
+                  <span className="inline-diff-group__icon">📁</span>
+                  <span className="inline-diff-group__title">
+                    {msg.diffs.length} arquivo{msg.diffs.length > 1 ? "s" : ""} alterado{msg.diffs.length > 1 ? "s" : ""}
+                  </span>
+                  {onApproveAll && msg.diffs.some((d) => d.status === "pending") && (
+                    <button
+                      className="inline-diff__btn-group-action inline-diff__btn-group-action--approve"
+                      onClick={onApproveAll}
+                    >
+                      <span className="inline-diff__btn-icon">✓✓</span>
+                      Aprovar Todas
+                    </button>
+                  )}
+                </div>
+                {msg.diffs.map((d) => (
+                  <InlineDiffCard
+                    key={d.filePath}
+                    diff={d}
+                    onApprove={() => onApproveDiff?.(d.filePath)}
+                    onDeny={() => onDenyDiff?.(d.filePath)}
+                  />
+                ))}
               </div>
             )}
           </div>
         ))}
 
-        {/* Thinking indicator */}
         {isThinking && (
           <div className="chat-drawer__msg chat-drawer__msg--thinking">
             <span className="chat-drawer__msg-label">{agent.displayName}</span>
@@ -240,7 +341,6 @@ export function ChatDrawer({
           </div>
         )}
 
-        {/* Streaming response */}
         {isStreaming && activeResponse && (
           <div className="chat-drawer__msg chat-drawer__msg--agent">
             <span className="chat-drawer__msg-label">{agent.displayName}</span>
@@ -252,7 +352,6 @@ export function ChatDrawer({
         )}
       </div>
 
-      {/* Input footer */}
       <div className="chat-drawer__footer">
         <textarea
           ref={textareaRef}

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Generate a chibi-style logo for the AITEAM-X chibi theme.
+ * Generate a chibi-style logo for the 4AITEAM-X chibi theme.
  * Uses SVG → PNG conversion via sharp.
  */
 
@@ -33,7 +33,7 @@ const svg = `
         font-family="'Arial Black', 'Arial', sans-serif" font-size="56" font-weight="900"
         fill="url(#chibiGrad)" filter="url(#glow)"
         stroke="#fff" stroke-width="1" stroke-opacity="0.3">
-    AITEAM-X
+    4AITEAM-X
   </text>
   <text x="200" y="105" text-anchor="middle" dominant-baseline="central"
         font-family="'Arial', sans-serif" font-size="14" fill="#b388cc" opacity="0.8">

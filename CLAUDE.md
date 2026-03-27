@@ -71,7 +71,7 @@ Two communication paths depending on selected model:
 
 ### Persistence (File System as DB)
 
-- `aiteam.config.json` — AITEAM-X config (bmadRoot, locations, projectName, user, language, setupComplete). Gitignored.
+- `aiteam.config.json` — 4AITEAM-X config (bmadRoot, locations, projectName, user, language, setupComplete). Gitignored.
 - `.memory/_project.md` — shared project context injected into every new agent session
 - `.memory/{agent-id}.md` — per-agent memory bank
 - `.memory/conversations/*.json` — conversation history (gitignored)

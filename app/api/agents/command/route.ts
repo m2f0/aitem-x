@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { spawn, type ChildProcess } from "child_process";
+import { spawn, execSync, type ChildProcess } from "child_process";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -21,6 +21,7 @@ import { buildContext, buildTextBlock, buildMemoryInstructions, buildProjectScop
 import type { ConversationMessage } from "@/lib/memory/types";
 import { MODEL_OPTIONS, BRIDGE_MODEL_ID, isAcpModel, getAcpModelSlug } from "@/lib/model-config";
 import { acpManager } from "@/lib/acp-manager";
+import { computeUnifiedDiff } from "@/lib/diff";
 
 const WORKSPACE = process.cwd();
 
@@ -155,6 +156,86 @@ async function createChatSession(): Promise<string> {
 
 function sseEvent(data: Record<string, unknown>): string {
   return `data: ${JSON.stringify(data)}\n\n`;
+}
+
+/* ── File-diff helpers ──────────────────────────────────────────────── */
+
+interface PrePromptSnapshot {
+  startMs: number;
+  contents: Map<string, string>;
+}
+
+function captureSnapshot(): PrePromptSnapshot {
+  const startMs = Date.now();
+  const contents = new Map<string, string>();
+  try {
+    const out = execSync("git status --porcelain", { cwd: WORKSPACE, encoding: "utf-8", timeout: 5000 });
+    for (const line of out.split("\n")) {
+      if (!line || line.length < 4) continue;
+      const filePath = line.slice(3).trim().replace(/^"(.*)"$/, "$1");
+      if (!filePath) continue;
+      try {
+        const resolved = path.resolve(WORKSPACE, filePath);
+        const stat = fs.statSync(resolved);
+        if (stat.isFile() && stat.size < 512_000) {
+          contents.set(filePath, fs.readFileSync(resolved, "utf-8"));
+        }
+      } catch { /* skip binary/unreadable/missing */ }
+    }
+  } catch { /* git not available */ }
+  console.log("[snapshot] captured", contents.size, "files");
+  return { startMs, contents };
+}
+
+function getGitOriginal(filePath: string): string {
+  try {
+    return execSync(`git show HEAD:${JSON.stringify(filePath)}`, { cwd: WORKSPACE, encoding: "utf-8", timeout: 5000 });
+  } catch {
+    return "";
+  }
+}
+
+function buildDiffEvents(snapshot: PrePromptSnapshot, encoder: TextEncoder): Uint8Array[] {
+  const events: Uint8Array[] = [];
+
+  try {
+    const out = execSync("git status --porcelain", { cwd: WORKSPACE, encoding: "utf-8", timeout: 5000 });
+    for (const line of out.split("\n")) {
+      if (!line || line.length < 4) continue;
+      const filePath = line.slice(3).trim().replace(/^"(.*)"$/, "$1");
+      if (!filePath) continue;
+
+      try {
+        const resolved = path.resolve(WORKSPACE, filePath);
+        const stat = fs.statSync(resolved);
+        if (!stat.isFile() || stat.size > 512_000) continue;
+
+        if (stat.mtimeMs < snapshot.startMs - 1000) continue;
+
+        const newContent = fs.readFileSync(resolved, "utf-8");
+        const beforeContent = snapshot.contents.get(filePath);
+
+        if (beforeContent !== undefined && newContent === beforeContent) continue;
+
+        const originalForDiff = beforeContent ?? getGitOriginal(filePath);
+        if (newContent === originalForDiff) continue;
+
+        const diff = computeUnifiedDiff(filePath, originalForDiff, newContent);
+        if (diff) {
+          console.log("[file_diff] emitting:", filePath);
+          events.push(encoder.encode(sseEvent({
+            type: "file_diff",
+            filePath,
+            diff,
+            originalContent: originalForDiff,
+          })));
+        }
+      } catch { /* skip */ }
+    }
+  } catch { /* git not available */ }
+
+  console.log("[file_diff] total:", events.length);
+  return events;
 }
 
 /* ── Tool-call info extraction ──────────────────────────────────────── */
@@ -344,6 +425,7 @@ function streamViaAcp(
         let promptDone = false;
 
         const toolCallMeta = new Map<string, { kind: string; title: string }>();
+        const preSnapshot = captureSnapshot();
 
         client.addSessionHandler(sessionId, (method, params) => {
           if (method !== "session/update" || promptDone) return;
@@ -370,10 +452,9 @@ function streamViaAcp(
             const callId = String(update.toolCallId ?? update.callId ?? "");
 
             if (sessionUpdate === "tool_call" && (update.kind || update.title)) {
-              toolCallMeta.set(callId, {
-                kind: String(update.kind ?? ""),
-                title: String(update.title ?? ""),
-              });
+              const kind = String(update.kind ?? "");
+              const title = String(update.title ?? "");
+              toolCallMeta.set(callId, { kind, title });
             }
 
             const meta = toolCallMeta.get(callId) ?? { kind: "", title: "" };
@@ -395,10 +476,32 @@ function streamViaAcp(
           ? `${systemPrompt}\n\n---\nUser message:\n${userMessage}`
           : userMessage;
 
-        const result = await client.sendPrompt(sessionId, fullPrompt);
+        let result: { stopReason?: string };
+        try {
+          result = await client.sendPrompt(sessionId, fullPrompt);
+        } catch (promptErr) {
+          console.log("[ACP] sendPrompt threw:", promptErr instanceof Error ? promptErr.message : String(promptErr));
+          result = { stopReason: "error" };
+        }
         promptDone = true;
 
         client.removeSessionHandler(sessionId);
+
+        console.log("[ACP] sendPrompt resolved, stopReason:", result.stopReason);
+
+        if (result.stopReason === "error" || result.stopReason === "max_tokens") {
+          console.log("[ACP] Clearing exhausted session for", agentId);
+          acpManager.clearSession(agentId);
+        }
+
+        try {
+          const diffEvts = buildDiffEvents(preSnapshot, encoder);
+          for (const evt of diffEvts) {
+            safeEnqueue(evt);
+          }
+        } catch (diffErr) {
+          console.log("[ACP] buildDiffEvents error:", diffErr instanceof Error ? diffErr.message : String(diffErr));
+        }
 
         safeEnqueue(encoder.encode(sseEvent({
           type: "done",
@@ -680,6 +783,7 @@ export async function POST(req: NextRequest) {
         let lineBuffer = "";
         let totalTokensIn = 0;
         let totalTokensOut = 0;
+        const preSnapshot = captureSnapshot();
 
         function safeEnqueue(data: Uint8Array): boolean {
           try {
@@ -711,6 +815,9 @@ export async function POST(req: NextRequest) {
                 totalTokensIn += event.usage.input_tokens ?? 0;
                 totalTokensOut += event.usage.output_tokens ?? 0;
               }
+              for (const evt of buildDiffEvents(preSnapshot, encoder)) {
+                safeEnqueue(evt);
+              }
               safeEnqueue(encoder.encode(sseEvent({
                 type: "done",
                 agentName: persona!.name,
@@ -724,6 +831,7 @@ export async function POST(req: NextRequest) {
               console.log("[CLI tool_call raw]", JSON.stringify(event).slice(0, 600));
               const tc = (event.tool_call ?? event) as Record<string, unknown>;
               const info = extractToolInfo(tc, event.subtype);
+
               safeEnqueue(encoder.encode(sseEvent({
                 type: "tool_call",
                 subtype: event.subtype,

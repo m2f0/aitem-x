@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import type { Agent } from "@/lib/types";
 import { ConferenceRoom } from "./rooms/ConferenceRoom";
@@ -31,7 +32,7 @@ import { playSound } from "@/lib/sound";
 import { recordInteraction, recordCoLocation } from "@/lib/synergy";
 import { parseMultiAgentResponse } from "@/lib/parseMultiAgentResponse";
 import type { Location, ChatRoom } from "@/lib/types";
-import type { ConversationMessage, RoomMessage } from "@/lib/memory/types";
+import type { ConversationMessage, RoomMessage, FileDiffData } from "@/lib/memory/types";
 
 const ROOM_LABELS: Record<Location, string> = {
   conference: "Conference",
@@ -73,13 +74,20 @@ interface ToolCallEvent {
   exitCode?: number;
 }
 
+interface FileDiffEvent {
+  filePath: string;
+  diff: string;
+  originalContent: string;
+}
+
 interface StreamCallbacks {
   onChunk: (text: string) => void;
   onThinking: (text: string) => void;
   onStatus: (text: string) => void;
-  onDone: (data: { agentName: string; fullText: string; sideEffect?: string; tokensIn?: number; tokensOut?: number }) => void;
+  onDone: (data: { agentName: string; fullText: string; sideEffect?: string; tokensIn?: number; tokensOut?: number; stopReason?: string }) => void;
   onError: (text: string) => void;
   onToolCall?: (data: ToolCallEvent) => void;
+  onFileDiff?: (data: FileDiffEvent) => void;
 }
 
 async function streamCommandToAgent(
@@ -114,6 +122,7 @@ async function streamCommandToAgent(
     const reader = res.body!.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
+    let receivedDone = false;
 
     try {
       while (true) {
@@ -132,15 +141,24 @@ async function streamCommandToAgent(
             if (event.type === "chunk") callbacks.onChunk(event.text);
             else if (event.type === "thinking") callbacks.onThinking(event.text);
             else if (event.type === "status") callbacks.onStatus(event.text);
-            else if (event.type === "done") callbacks.onDone(event);
-            else if (event.type === "error") callbacks.onError(event.text);
+            else if (event.type === "done") { receivedDone = true; callbacks.onDone(event); }
+            else if (event.type === "error") { receivedDone = true; callbacks.onError(event.text); }
             else if (event.type === "tool_call") callbacks.onToolCall?.(event as ToolCallEvent);
+            else if (event.type === "file_diff") callbacks.onFileDiff?.(event as FileDiffEvent);
           } catch { /* skip malformed events */ }
         }
       }
     } catch (err) {
       if (signal?.aborted) return;
       throw err;
+    }
+
+    if (!receivedDone) {
+      callbacks.onDone({
+        agentName: agentId,
+        fullText: "",
+        sideEffect: "Stream encerrado sem resposta final — possível timeout ou esgotamento de contexto.",
+      });
     }
   } else {
     const data = await res.json();
@@ -199,6 +217,12 @@ export function MainContent() {
   const [transitions, setTransitions] = useState<TransitionEvent[]>([]);
   const [arrivingIds, setArrivingIds] = useState<Set<string>>(new Set());
   const [questLogOpen, setQuestLogOpen] = useState(false);
+  const [activityPortal, setActivityPortal] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const el = document.getElementById("activity-portal-target");
+    if (el) setActivityPortal(el);
+  }, []);
   const prevLocationsRef = useRef<Map<string, Location>>(new Map());
   const transitionIdRef = useRef(0);
 
@@ -244,6 +268,79 @@ export function MainContent() {
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  const updateConversationDiff = useCallback((agentId: string, filePath: string, newStatus: "approved" | "denied") => {
+    setConversations((prev) => {
+      const msgs = prev.get(agentId);
+      if (!msgs) return prev;
+      const next = new Map(prev);
+      const updated = msgs.map((m) => {
+        if (m.role !== "agent" || !m.diffs) return m;
+        const hasDiff = m.diffs.some((d) => d.filePath === filePath && d.status === "pending");
+        if (!hasDiff) return m;
+        return {
+          ...m,
+          diffs: m.diffs.map((d) => d.filePath === filePath ? { ...d, status: newStatus } : d),
+        };
+      });
+      next.set(agentId, updated);
+      conversationsRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const handleApproveDiff = useCallback((agentId: string, filePath: string) => {
+    updateConversationDiff(agentId, filePath, "approved");
+    addToast(`Aprovado: ${filePath}`, "success", agentId);
+  }, [updateConversationDiff, addToast]);
+
+  const handleDenyDiff = useCallback(async (agentId: string, filePath: string) => {
+    const msgs = conversationsRef.current.get(agentId) ?? [];
+    let diffData: FileDiffData | undefined;
+    for (const m of msgs) {
+      if (m.diffs) {
+        const found = m.diffs.find((d) => d.filePath === filePath && d.status === "pending");
+        if (found) { diffData = found; break; }
+      }
+    }
+    if (!diffData) return;
+
+    try {
+      const res = await fetch("/api/files/revert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filePath: diffData.filePath, originalContent: diffData.originalContent }),
+      });
+      if (!res.ok) {
+        addToast(`Erro ao reverter ${filePath}`, "error", agentId);
+        return;
+      }
+    } catch {
+      addToast(`Erro ao reverter ${filePath}`, "error", agentId);
+      return;
+    }
+
+    updateConversationDiff(agentId, filePath, "denied");
+    addToast(`Revertido: ${filePath}`, "info", agentId);
+  }, [updateConversationDiff, addToast]);
+
+  const handleApproveAll = useCallback((agentId: string) => {
+    setConversations((prev) => {
+      const msgs = prev.get(agentId);
+      if (!msgs) return prev;
+      const next = new Map(prev);
+      const updated = msgs.map((m) => {
+        if (m.role !== "agent" || !m.diffs) return m;
+        const hasPending = m.diffs.some((d) => d.status === "pending");
+        if (!hasPending) return m;
+        return { ...m, diffs: m.diffs.map((d) => d.status === "pending" ? { ...d, status: "approved" as const } : d) };
+      });
+      next.set(agentId, updated);
+      conversationsRef.current = next;
+      return next;
+    });
+    addToast("Todas as alterações aprovadas", "success", agentId);
+  }, [addToast]);
 
   const dismissTransition = useCallback((id: string) => {
     setTransitions((prev) => prev.filter((t) => t.id !== id));
@@ -759,6 +856,7 @@ export function MainContent() {
 
       let thinkingBuf = "";
       let thinkingFlushed = false;
+      const collectedDiffs: FileDiffData[] = [];
 
       streamCommandToAgent(agentId, command, {
         onThinking(text) {
@@ -825,12 +923,22 @@ export function MainContent() {
             next.delete(agentId);
             return next;
           });
-          const finalText = data.fullText || streamedText;
+          let finalText = streamedText || data.fullText || "";
+          const wasTruncated = finalText.includes("⧉") || data.stopReason === "max_tokens" || data.stopReason === "error";
+          if (wasTruncated && !finalText.includes("\n\n---\n")) {
+            finalText += "\n\n---\n⚠️ **Resposta interrompida** — o agente esgotou o contexto disponível. Os comandos executados acima foram realizados, mas a resposta final não foi concluída.";
+          }
           const finalTokensOut = (data.tokensOut && data.tokensOut > 0) ? data.tokensOut : estimateTokens(finalText);
           const finalTokensIn = (data.tokensIn && data.tokensIn > 0) ? data.tokensIn : baseTokensIn;
           setStats(agentId, { messages: baseMessages + 1, tokensIn: finalTokensIn, tokensOut: baseTokensOut + finalTokensOut });
           playSound("receive");
-          addToast(`${data.agentName || agentId} respondeu`, "success", agentId);
+          addToast(
+            wasTruncated
+              ? `${data.agentName || agentId}: resposta truncada (contexto esgotado)`
+              : `${data.agentName || agentId} respondeu`,
+            wasTruncated ? "warning" : "success",
+            agentId,
+          );
           setAgentResponses((prev) => new Map(prev).set(agentId, {
             text: finalText,
             agentName: data.agentName || agentId,
@@ -838,13 +946,15 @@ export function MainContent() {
             order,
             sideEffect: data.sideEffect,
           }));
+          const agentMsg: ConversationMessage = { role: "agent" as const, text: finalText };
+          if (collectedDiffs.length > 0) agentMsg.diffs = collectedDiffs;
+
           const latest = conversationsRef.current.get(agentId) ?? [];
           const hasAgentMsg = latest.length > 0 && latest[latest.length - 1].role === "agent";
           if (hasAgentMsg) {
-            const updated = [...latest.slice(0, -1), { role: "agent" as const, text: finalText }];
-            syncConversations(agentId, updated);
+            syncConversations(agentId, [...latest.slice(0, -1), agentMsg]);
           } else {
-            syncConversations(agentId, [...latest, { role: "agent" as const, text: finalText }]);
+            syncConversations(agentId, [...latest, agentMsg]);
           }
           if (roomId) addOrUpdateRoomAgentMsg(roomId, agentId, finalText);
 
@@ -905,6 +1015,14 @@ export function MainContent() {
             syncConversations(agentId, [...latest, { role: "agent" as const, text: streamedText }]);
           }
         },
+        onFileDiff(data) {
+          collectedDiffs.push({
+            filePath: data.filePath,
+            diff: data.diff,
+            originalContent: data.originalContent,
+            status: "pending",
+          });
+        },
         onError(text) {
           setThinkingIds((prev) => {
             const next = new Set(prev);
@@ -952,7 +1070,7 @@ export function MainContent() {
         abortControllers.current.delete(agentId);
       });
     },
-    [syncConversations, setStats, agents, modelId, addOrUpdateRoomAgentMsg]
+    [syncConversations, setStats, agents, modelId, addOrUpdateRoomAgentMsg, addToast]
   );
 
   const handleSendCommand = useCallback(
@@ -1213,6 +1331,9 @@ export function MainContent() {
             isStreaming={streamingIds.has(drawerAgent.id)}
             thinkingText={thinkingTexts.get(drawerAgent.id) ?? ""}
             onSend={handleReply}
+            onApproveDiff={(fp) => handleApproveDiff(drawerAgent.id, fp)}
+            onDenyDiff={(fp) => handleDenyDiff(drawerAgent.id, fp)}
+            onApproveAll={() => handleApproveAll(drawerAgent.id)}
             onClose={() => {
               const id = drawerAgent.id;
               const msgs = conversationsRef.current.get(id) ?? [];
@@ -1329,6 +1450,9 @@ export function MainContent() {
           isStreaming={streamingIds.has(drawerAgent.id)}
           thinkingText={thinkingTexts.get(drawerAgent.id) ?? ""}
           onSend={handleReply}
+          onApproveDiff={(fp) => handleApproveDiff(drawerAgent.id, fp)}
+          onDenyDiff={(fp) => handleDenyDiff(drawerAgent.id, fp)}
+          onApproveAll={() => handleApproveAll(drawerAgent.id)}
           onClose={() => {
             const id = drawerAgent.id;
             const msgs = conversationsRef.current.get(id) ?? [];
@@ -1358,24 +1482,40 @@ export function MainContent() {
       )}
       <EventToast toasts={toasts} onDismiss={dismissToast} />
       <RoomTransition transitions={transitions} onDone={dismissTransition} />
-      <button
-        className={`quest-log-toggle ${questLogOpen ? "quest-log-toggle--active" : ""}${isTeamsLayout ? " quest-log-toggle--teams" : ""}`}
-        onClick={() => { setQuestLogOpen((v) => !v); playSound("click"); }}
-        title={isTeamsLayout ? "Activity Center" : "Quest Log"}
-      >
-        {isTeamsLayout ? (
-          <>
-            <span className="quest-fab__icon">⚡</span>
-            {(thinkingIds.size > 0 || streamingIds.size > 0) && (
-              <span className="quest-fab__badge">{thinkingIds.size + streamingIds.size}</span>
-            )}
-            <span className="quest-fab__ring" />
-          </>
-        ) : (
-          "📜 QUESTS"
-        )}
-      </button>
-      {questLogOpen && (
+      {!isTeamsLayout && (
+        <button
+          className={`quest-log-toggle ${questLogOpen ? "quest-log-toggle--active" : ""}`}
+          onClick={() => { setQuestLogOpen((v) => !v); playSound("click"); }}
+          title="Quest Log"
+        >
+          📜 QUESTS
+        </button>
+      )}
+      {!isTeamsLayout && questLogOpen && (
+        <QuestLog
+          agents={filteredAgents}
+          conversations={conversations}
+          thinkingIds={thinkingIds}
+          streamingIds={streamingIds}
+          agentStats={agentStats}
+          onClose={() => setQuestLogOpen(false)}
+        />
+      )}
+      {isTeamsLayout && activityPortal && createPortal(
+        <button
+          className={`quest-log-toggle quest-log-toggle--teams ${questLogOpen ? "quest-log-toggle--active" : ""}`}
+          onClick={() => { setQuestLogOpen((v) => !v); playSound("click"); }}
+          title="Activity Center"
+        >
+          <span className="quest-fab__icon">⚡</span>
+          <span className="quest-fab__label">Activity</span>
+          {(thinkingIds.size > 0 || streamingIds.size > 0) && (
+            <span className="quest-fab__badge">{thinkingIds.size + streamingIds.size}</span>
+          )}
+        </button>,
+        activityPortal,
+      )}
+      {isTeamsLayout && questLogOpen && (
         <QuestLog
           agents={filteredAgents}
           conversations={conversations}

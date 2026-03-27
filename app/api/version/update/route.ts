@@ -25,15 +25,15 @@ function mergePackageJson(tplPath: string, destPath: string) {
   const cur = JSON.parse(fs.readFileSync(destPath, "utf-8"));
   const merged = {
     ...cur,
-    dependencies: { ...(tpl.dependencies ?? {}), ...(cur.dependencies ?? {}) },
+    dependencies: { ...(cur.dependencies ?? {}), ...(tpl.dependencies ?? {}) },
     devDependencies: {
-      ...(tpl.devDependencies ?? {}),
       ...(cur.devDependencies ?? {}),
+      ...(tpl.devDependencies ?? {}),
     },
-    scripts: { ...(tpl.scripts ?? {}), ...(cur.scripts ?? {}) },
+    scripts: { ...(cur.scripts ?? {}), ...(tpl.scripts ?? {}) },
   };
   if (tpl.version) merged.version = tpl.version;
-  if (tpl.bin && !cur.bin) merged.bin = tpl.bin;
+  if (tpl.bin) merged.bin = tpl.bin;
   fs.writeFileSync(destPath, JSON.stringify(merged, null, 2) + "\n", "utf-8");
 }
 
@@ -106,6 +106,10 @@ export async function POST(req: NextRequest) {
           message: `Mesclando arquivos (v${newVersion})...`,
         });
         try {
+          const nextDir = path.join(projectRoot, ".next");
+          if (fs.existsSync(nextDir)) {
+            fs.rmSync(nextDir, { recursive: true, force: true });
+          }
           copyMerge(tmpDir, projectRoot);
         } catch (e) {
           sse({ step: "error", message: `Erro ao mesclar: ${e}` });

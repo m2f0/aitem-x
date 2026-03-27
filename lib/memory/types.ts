@@ -16,6 +16,7 @@ export interface ConversationMessage {
   text: string;
   internal?: boolean;
   targetAgentIds?: string[];
+  diffs?: FileDiffData[];
 }
 
 export interface RoomMessage {
@@ -57,6 +58,13 @@ export interface InjectContext {
   tokenEstimate: number;
   recovering?: boolean;  // true se há checkpoint recente para recuperar
   recoverySnapshot?: ConversationMessage[];
+}
+
+export interface FileDiffData {
+  filePath: string;
+  diff: string;
+  originalContent: string;
+  status: "pending" | "approved" | "denied";
 }
 
 export interface CompactionResult {

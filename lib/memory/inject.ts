@@ -151,7 +151,7 @@ export function buildMemoryInstructions(agentId: string): string {
  */
 export function buildProjectScopeBlock(projectName: string, workspace: string): string {
   const lower = (projectName || "").toLowerCase();
-  const isOwnProject = !projectName || lower === "aiteam-x" || lower === "aiteam" || lower === "ai-team";
+  const isOwnProject = !projectName || lower === "4aiteam-x" || lower === "aiteam-x" || lower === "aiteam" || lower === "ai-team";
 
   if (isOwnProject) return "";
 

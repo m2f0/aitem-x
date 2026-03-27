@@ -1,8 +1,8 @@
-# Guia de Instalação — AITEAM-X
+# Guia de Instalação — 4AITEAM-X
 
 **Versão:** 1.0
 **Atualizado:** 2026-03-18
-**Público-alvo:** Desenvolvedores instalando AITEAM-X em uma nova máquina ou projeto
+**Público-alvo:** Desenvolvedores instalando 4AITEAM-X em uma nova máquina ou projeto
 
 ---
 
@@ -22,7 +22,7 @@
 
 ## 1. Pré-requisitos
 
-Antes de instalar o AITEAM-X, você precisa ter:
+Antes de instalar o 4AITEAM-X, você precisa ter:
 
 | Requisito | Obrigatório | Como verificar |
 |-----------|-------------|----------------|
@@ -33,7 +33,7 @@ Antes de instalar o AITEAM-X, você precisa ter:
 
 ### Sobre o BMAD Framework
 
-O AITEAM-X é um painel para o [BMAD Framework](https://github.com/bmad-framework). O BMAD precisa estar instalado **no mesmo diretório raiz** do projeto (ou em um caminho configurável via `AITEAM_BMAD_ROOT`).
+O 4AITEAM-X é um painel para o [BMAD Framework](https://github.com/bmad-framework). O BMAD precisa estar instalado **no mesmo diretório raiz** do projeto (ou em um caminho configurável via `AITEAM_BMAD_ROOT`).
 
 A estrutura BMAD esperada é:
 
@@ -57,7 +57,7 @@ seu-projeto/
 
 ### Sobre o Cursor Agent CLI
 
-O AITEAM-X usa o Cursor Agent CLI para executar os agentes. Ele é instalado automaticamente quando você abre o projeto no **Cursor IDE** pela primeira vez.
+O 4AITEAM-X usa o Cursor Agent CLI para executar os agentes. Ele é instalado automaticamente quando você abre o projeto no **Cursor IDE** pela primeira vez.
 
 - **Windows:** `%LOCALAPPDATA%\cursor-agent\versions\{versão}\`
 - **macOS/Linux:** `~/.cursor-agent/versions/{versão}/`
@@ -69,13 +69,13 @@ O AITEAM-X usa o Cursor Agent CLI para executar os agentes. Ele é instalado aut
 ### Opção A — Um comando (recomendado)
 
 ```bash
-npx aiteam-x@latest
+npx 4aiteam-x@latest
 ```
 
 Cria o projeto no diretório atual (deve estar vazio). Para criar em uma pasta específica:
 
 ```bash
-npx aiteam-x@latest meu-projeto
+npx 4aiteam-x@latest meu-projeto
 ```
 
 O comando baixa o template, instala dependências, executa o wizard de setup e inicia o servidor automaticamente.
@@ -201,7 +201,7 @@ Passo 6: Criando arquivos de memória e salvando config...
 
 - `.memory/_project.md` — contexto compartilhado do projeto (injetado em todas as sessões de agentes)
 - `.memory/{agent-id}.md` — banco de memória individual por agente
-- `aiteam.config.json` — configuração do AITEAM-X (gitignored)
+- `aiteam.config.json` — configuração do 4AITEAM-X (gitignored)
 
 ### Resumo final
 
@@ -301,7 +301,7 @@ AITEAM_BMAD_ROOT=../meu-projeto-bmad
 AITEAM_BMAD_ROOT=/home/runner/work/projeto/bmad
 ```
 
-**Múltiplas instâncias do AITEAM-X:**
+**Múltiplas instâncias do 4AITEAM-X:**
 ```bash
 # Terminal 1 — Projeto A
 AITEAM_BMAD_ROOT=../projeto-a npm run dev
@@ -314,7 +314,7 @@ AITEAM_BMAD_ROOT=../projeto-b PORT=3001 npm run dev
 
 ## 6. Página de status do sistema
 
-Se o AITEAM-X detectar que o setup não está completo, redireciona automaticamente para `http://localhost:3000/setup`.
+Se o 4AITEAM-X detectar que o setup não está completo, redireciona automaticamente para `http://localhost:3000/setup`.
 
 ### Quando o redirect acontece
 
@@ -329,7 +329,7 @@ O redirect ocorre quando **qualquer uma** das condições abaixo for verdadeira:
 
 ```
 ┌─────────────────────────────────────────┐
-│ AITEAM-X — Setup                        │
+│ 4AITEAM-X — Setup                        │
 │                                         │
 │ STATUS DO SISTEMA                       │
 │ ✓ BMAD     v2025.3.1 — 14 agentes em . │
@@ -365,7 +365,7 @@ Após o setup completo, os seguintes arquivos existem no projeto:
 
 ```
 seu-projeto/
-├── aiteam.config.json          ← config do AITEAM-X (gitignored)
+├── aiteam.config.json          ← config do 4AITEAM-X (gitignored)
 ├── .env.local                  ← variáveis de ambiente (gitignored, opcional)
 └── .memory/
     ├── _project.md             ← contexto compartilhado (injetado em toda nova sessão)
@@ -387,7 +387,7 @@ Injetado automaticamente no início de cada nova conversa com qualquer agente. U
 ```markdown
 # Meu Projeto
 
-Contexto compartilhado do projeto para todos os agentes AITEAM-X.
+Contexto compartilhado do projeto para todos os agentes 4AITEAM-X.
 
 ## Stack
 - Next.js 15 + TypeScript
@@ -462,7 +462,7 @@ Ou edite `aiteam.config.json` diretamente:
 projetos/
 ├── meu-bmad/          ← instalação BMAD
 │   └── bmad/
-└── aiteam-x/          ← AITEAM-X aqui
+└── aiteam-x/          ← 4AITEAM-X aqui
 
 # .env.local dentro de aiteam-x/
 AITEAM_BMAD_ROOT=../meu-bmad
